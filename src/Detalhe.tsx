@@ -30,7 +30,7 @@ function Escolha({ item, aoFechar }: { item: Item; aoFechar: () => void }) {
         <p className="mt-1.5">{item.descricao}</p>
       </div>
       <Campo nome="Alguma observação?" maxLength={140} placeholder="Ex.: sem cebola" value={obs} onChange={(e) => setObs(e.target.value)} />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Quantidade qtd={qtd} aoMudar={setQtd} nome={item.nome} max={LIMITE} />
         <button type="submit" className="botao flex-1 px-3! whitespace-nowrap">Adicionar {reais(item.preco * qtd)}</button>
       </div>

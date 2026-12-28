@@ -1,7 +1,7 @@
 import { Glass } from "glisse";
 import * as m from "motion/react-m";
-import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useState } from "react";
-import { WHATSAPP } from "../compartilhado/loja.ts";
+import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
+import { situacao, WHATSAPP } from "../compartilhado/loja.ts";
 import { zap } from "./api.ts";
 
 const TRACOS = {
@@ -37,8 +37,18 @@ export function Foto({ className = "", ...resto }: ComponentProps<"img">) {
     : <img key={falhas} alt="" loading="lazy" crossOrigin="anonymous" {...resto} onError={() => setTimeout(setFalhas, 1500, falhas + 1)} className={`size-full object-cover ${className}`} />;
 }
 
+/** Se a pizzaria está aberta, reavaliado enquanto a página fica na tela: quem espera as 18h não precisa recarregar. */
+export function useSituacao() {
+  const [, repinta] = useState(0);
+  useEffect(() => {
+    const relogio = setInterval(() => repinta((n) => n + 1), 20_000);
+    return () => clearInterval(relogio);
+  }, []);
+  return situacao();
+}
+
 /** Abertura das telas de dentro. */
-export const Topo = ({ titulo }: { titulo: string }) => <header className="mx-auto max-w-7xl px-4 pt-26 md:px-8 md:pt-32"><h1>{titulo}</h1></header>;
+export const Topo = ({ titulo }: { titulo: string }) => <header className="mx-auto max-w-6xl px-4 pt-26 md:px-8 md:pt-32"><h1>{titulo}</h1></header>;
 
 /** Vidro líquido por cima de foto, no formato de botão. */
 export const BotaoVidro = (p: ComponentProps<"a">) => <Glass interactive variant="clear" data-theme="dark" style={{ borderRadius: 999 }}><a target="_blank" rel="noreferrer" {...p} className="vidro-botao w-full" /></Glass>;

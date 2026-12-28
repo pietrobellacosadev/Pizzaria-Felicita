@@ -14,7 +14,7 @@ const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fr
 
 const CamposDaPessoa = ({ eu }: { eu?: Eu }) => (
   <div className="grid gap-4 sm:grid-cols-2">
-    <Campo nome="Nome" name="nome" defaultValue={eu?.nome} required maxLength={80} autoComplete="name" />
+    <Campo nome="Nome" name="nome" defaultValue={eu?.nome} autoFocus={!eu} required maxLength={80} autoComplete="name" />
     <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu && telefone(eu.telefone)} required type="tel" maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
   </div>
 );
@@ -63,7 +63,7 @@ export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar
 
 /** Três passos numa tela só: e-mail, código e, para quem é novo, o cadastro. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
-  const { recarregar } = useConta();
+  const { recarregar, erroDaConta } = useConta();
   const { ocupado, erro, setErro, executar } = useAcao();
   const [passo, setPasso] = useState<"email" | "codigo" | "cadastro">("email");
   const [email, setEmail] = useState("");
@@ -102,9 +102,9 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
             <CamposDoEndereco />
           </>
         )}
-        <Erro>{erro}</Erro>
+        <Erro>{erro || erroDaConta}</Erro>
         <button type="submit" disabled={ocupado} className="botao">{passo === "email" ? "Receber código" : passo === "codigo" ? "Entrar" : "Criar conta"}</button>
-        {passo !== "email" && <button type="button" className="texto justify-self-center" onClick={volta}>Usar outro e-mail</button>}
+        {passo !== "email" && <button type="button" className="texto justify-self-center" onClick={volta}>{passo === "codigo" ? "Pedir outro código ou trocar o e-mail" : "Usar outro e-mail"}</button>}
       </m.form>
     </AnimatePresence>
   );
@@ -134,7 +134,7 @@ function Conta({ eu }: { eu: Eu }) {
   return (
     <>
       <Topo titulo={`Olá, ${eu.nome.split(" ")[0]}`} />
-      <div className="mx-auto grid max-w-7xl px-4 pt-10 pb-36 md:px-8 md:pt-14 items-start gap-x-16 gap-y-14 lg:grid-cols-[1fr_26rem]">
+      <div className="mx-auto grid max-w-6xl px-4 pt-10 pb-36 md:px-8 md:pt-14 items-start gap-x-16 gap-y-14 lg:grid-cols-[1fr_26rem]">
         <section aria-labelledby="t-pedidos">
           <h2 id="t-pedidos" className="text-3xl!">Seus pedidos</h2>
           <div className="mt-5 grid gap-4">

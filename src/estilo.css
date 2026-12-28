@@ -54,7 +54,7 @@
   h1 { @apply text-[2.75rem] leading-[1.08] sm:text-6xl; }
   h2 { @apply text-4xl leading-[1.12] sm:text-[2.75rem]; }
   h3 { @apply text-lg leading-snug font-semibold; }
-  a, button, input { @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ouro; }
+  a, button, input { @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-acento; }
   button:not(:disabled) { cursor: pointer; }
   a, button, label { touch-action: manipulation; }
   ::selection { background: var(--color-ouro); color: var(--color-noite); }

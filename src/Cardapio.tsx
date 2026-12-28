@@ -1,12 +1,11 @@
 import * as m from "motion/react-m";
 import { Link } from "react-router";
 import { type Item, SECOES } from "../compartilhado/cardapio.ts";
-import { situacao } from "../compartilhado/loja.ts";
 import { reais } from "../compartilhado/pedido.ts";
-import { Foto, Icone } from "./ui.tsx";
+import { Foto, Icone, useSituacao } from "./ui.tsx";
 
 export function Cardapio() {
-  const { aberta, texto } = situacao();
+  const { aberta, texto } = useSituacao();
   return (
     <div className="mx-auto max-w-6xl px-4 pt-26 pb-24 md:px-8 md:pt-32 md:pb-32">
       <header className="text-center">
@@ -16,7 +15,7 @@ export function Cardapio() {
       </header>
       {SECOES.map((s, i) => (
         <section key={s.nome} id={`secao-${i}`} aria-label={s.nome} className="pt-12 md:scroll-mt-12 md:pt-20">
-          <h2 className="md:text-center">{s.nome}</h2>
+          <h2 className="sm:text-center">{s.nome}</h2>
           <ul className="mt-4 grid sm:mt-8 sm:grid-cols-2 sm:gap-7 lg:grid-cols-3">{s.itens.map((i) => <Prato key={i.id} item={i} emLinha />)}</ul>
         </section>
       ))}

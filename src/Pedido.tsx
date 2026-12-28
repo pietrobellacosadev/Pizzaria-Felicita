@@ -1,13 +1,13 @@
 import { SegmentedControl } from "glisse";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ENDERECO, LUGAR, situacao, WHATSAPP } from "../compartilhado/loja.ts";
+import { ENDERECO, LUGAR, WHATSAPP } from "../compartilhado/loja.ts";
 import { mensagem, type Pagamento, PAGAMENTOS, type Pedido as TipoPedido, reais, telefone } from "../compartilhado/pedido.ts";
 import { api, centavos, type Eu, useAcao, zap } from "./api.ts";
 import { esvazia, LIMITE, mudaQtd, useCarrinho } from "./carrinho.ts";
 import { Entrar, FormEndereco, linhaDoEndereco } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, Foto, Quantidade, Topo, WhatsApp } from "./ui.tsx";
+import { Campo, Erro, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
 
 export function Pedido() {
   const { eu, erroDaConta, recarregar } = useConta();
@@ -15,7 +15,7 @@ export function Pedido() {
   return (
     <>
       <Topo titulo="Seu pedido" />
-      <div className="mx-auto max-w-7xl px-4 pt-8 pb-36 md:px-8 md:pt-12">
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-36 md:px-8 md:pt-12">
       {!linhas.length ? <div className="grid justify-items-start gap-6"><p>Ainda não tem nada aqui. Escolha uma pizza para começar.</p><Link to="/cardapio" className="botao">Ver cardápio</Link></div> : (
         <div className="grid items-start gap-x-20 gap-y-12 lg:grid-cols-2">
           <section aria-label="Itens" className="lg:sticky lg:top-28">
@@ -48,7 +48,7 @@ function Fechar({ eu }: { eu: Eu }) {
   const [troco, setTroco] = useState("");
   const [escolhido, setEscolhido] = useState<number>();
   const [novo, setNovo] = useState(false);
-  const { aberta, texto } = situacao();
+  const { aberta, texto } = useSituacao();
   const entrega = tipo === "entrega", formEndereco = novo || !eu.enderecos.length;
   const endereco = eu.enderecos.find((x) => x.id === escolhido) ?? eu.enderecos[0]; // o primeiro é o último usado
   const enviar = (e: FormEvent) => {
@@ -64,7 +64,7 @@ function Fechar({ eu }: { eu: Eu }) {
     });
   };
   return (
-    <div className="grid gap-9">
+    <div className="grid min-w-0 gap-9">
       <p className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linha pb-2"><span><strong className="font-semibold">{eu.nome}</strong>, <span className="tabular-nums">{telefone(eu.telefone)}</span></span><Link to="/perfil" className="texto">Alterar</Link></p>
       <section aria-labelledby="t-receber" className="@container grid gap-4">
         <h2 id="t-receber" className="text-3xl!">Como quer receber</h2>
@@ -74,7 +74,7 @@ function Fechar({ eu }: { eu: Eu }) {
             {eu.enderecos.length > 0 && (
               <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">
                 {eu.enderecos.map((x) => (
-                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => setEscolhido(x.id)} className="size-5 shrink-0 accent-confirma" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
+                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => (setEscolhido(x.id), setNovo(false))} className="size-5 shrink-0 accent-confirma" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
                 ))}
               </div>
             )}
@@ -93,7 +93,8 @@ function Fechar({ eu }: { eu: Eu }) {
         {/* No aplicativo instalado não há botão de recarregar. */}
         {erro.includes("Recarregue") && <button type="button" className="vazado" onClick={() => location.reload()}>Atualizar o cardápio</button>}
         {!aberta && <p className="cartao">Estamos fechados. {texto}, e seu pedido fica guardado até lá.{import.meta.env.DEV && " (No teste dá para enviar assim mesmo.)"}</p>}
-        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && !endereco)} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
+        {entrega && formEndereco && <p role="status" className="cartao">Salve o endereço da entrega para poder enviar.</p>}
+        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && formEndereco)} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
         <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>
       </form>
     </div>

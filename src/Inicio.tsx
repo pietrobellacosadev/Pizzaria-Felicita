@@ -3,10 +3,10 @@ import * as m from "motion/react-m";
 import { type ComponentProps, useRef } from "react";
 import { Link } from "react-router";
 import { foto, SECOES } from "../compartilhado/cardapio.ts";
-import { ENDERECO, HORARIO, LUGAR, SEMANA, situacao } from "../compartilhado/loja.ts";
+import { ENDERECO, HORARIO, LUGAR, SEMANA } from "../compartilhado/loja.ts";
 import { Prato } from "./Cardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
-import { BotaoVidro, Foto, Icone, linkZap, WhatsApp } from "./ui.tsx";
+import { BotaoVidro, Foto, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
 
 const CAPA = "1762922425256-621f056e1ebb";
 const DESTAQUES = SECOES[0].itens.slice(0, 3);
@@ -17,13 +17,13 @@ const aparece = (i = 0) => ({ initial: { opacity: 0, y: 28 }, whileInView: { opa
 const Redondo = ({ nome }: { nome: NomeDoIcone }) => <span className="grid size-11 shrink-0 place-items-center rounded-full bg-acento/12 text-acento"><Icone nome={nome} /></span>;
 
 export function Inicio() {
-  const { aberta, texto } = situacao();
+  const { aberta, texto } = useSituacao();
   const parado = useReducedMotion();
   const { scrollY } = useScroll();
   const desce = useTransform(scrollY, [0, 900], [0, parado ? 0 : 140]);
   return (
     <>
-      <section data-foto className="relative grid min-h-svh place-items-center overflow-hidden bg-noite px-6 pt-20 pb-28 text-white md:pb-16">
+      <section data-foto className="[--color-acento:var(--color-ouro)] relative grid min-h-svh place-items-center overflow-hidden bg-noite px-6 pt-20 pb-28 text-white md:pb-16">
         <m.div style={{ y: desce }} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 2.6, ease: [0.2, 0.7, 0.2, 1] }} className="absolute inset-0">
           <picture>
             <source media="(orientation: portrait)" srcSet={foto(CAPA, 900, 1600, 0.75, 0.5)} />
@@ -55,18 +55,18 @@ export function Inicio() {
         </m.div>
       </section>
 
-      <section className="relative grid min-h-112 items-end overflow-hidden bg-noite text-white md:min-h-[42rem] md:items-center">
+      <section className="relative grid min-h-112 [--color-acento:var(--color-ouro)] items-end overflow-hidden bg-noite text-white md:min-h-[42rem] md:items-center">
         <div className="absolute inset-0"><Foto src={foto("1520201163981-8cc95007dd2a", 1920, 1100)} className="max-md:object-[62%_50%]" /></div>
-        <div aria-hidden className="absolute inset-0 bg-linear-to-t from-noite/90 via-noite/35 to-transparent md:bg-linear-to-r md:from-noite/90 md:via-noite/50" />
+        <div aria-hidden className="absolute inset-0 bg-linear-to-t from-noite/90 via-noite/60 to-transparent md:bg-linear-to-r md:from-noite/90 md:via-noite/50" />
         <m.div {...aparece()} className="relative mx-auto w-full max-w-6xl px-4 py-12 md:px-8">
           <h2 className="max-w-md text-white text-5xl! md:text-7xl!">Hoje pede pizza</h2>
-          <p className="mt-4 max-w-sm text-lg">Aberto de sexta a domingo, {HORARIO.horas}.</p>
+          <p className="mt-4 max-w-sm text-lg text-balance">Aberto de sexta a domingo, {HORARIO.horas}.</p>
           <Link to="/cardapio" className="botao mt-7 bg-white! text-vinho!">Escolher a minha</Link>
         </m.div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-20 md:px-8 md:py-28">
-        <div className="text-center"><h2 className="friso">Destaques do cardápio</h2><p className="mt-3 text-cinza">Três sabores para começar</p></div>
+        <div className="text-center"><h2 className="friso">Destaques do cardápio</h2><p className="mt-3 text-cinza">Alguns sabores para começar</p></div>
         <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:last-child]:hidden">{DESTAQUES.map((i) => <Prato key={i.id} item={i} />)}</ul>
         <div className="mt-10 text-center"><Link to="/cardapio" className="borda">Ver cardápio completo</Link></div>
       </section>
@@ -74,7 +74,7 @@ export function Inicio() {
       <section className="cheio bg-vinho px-4 py-20 md:px-8 md:py-24">
         <h2 className="friso text-center">Como pedir</h2>
         <ol className="mx-auto mt-10 grid max-w-5xl gap-10 md:mt-12 md:grid-cols-3">
-          {PASSOS.map(([icone, titulo, frase], i) => <m.li key={titulo} {...aparece(i)} className="grid justify-items-center text-center"><Redondo nome={icone} /><h3 className="mt-4">{titulo}</h3><p className="mt-1.5 max-w-xs text-balance text-cinza">{frase}</p></m.li>)}
+          {PASSOS.map(([icone, titulo, frase], i) => <m.li key={titulo} {...aparece(i)} className="grid content-start justify-items-center text-center"><Redondo nome={icone} /><h3 className="mt-4">{titulo}</h3><p className="mt-1.5 max-w-xs text-balance text-cinza">{frase}</p></m.li>)}
         </ol>
       </section>
 
