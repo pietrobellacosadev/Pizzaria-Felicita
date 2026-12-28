@@ -1,0 +1,99 @@
+import { SegmentedControl } from "glisse";
+import { type FormEvent, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { ENDERECO, LUGAR, situacao, WHATSAPP } from "../compartilhado/loja.ts";
+import { mensagem, type Pagamento, PAGAMENTOS, type Pedido as TipoPedido, reais, telefone } from "../compartilhado/pedido.ts";
+import { api, centavos, type Eu, useAcao, zap } from "./api.ts";
+import { esvazia, LIMITE, mudaQtd, useCarrinho } from "./carrinho.ts";
+import { Entrar, FormEndereco, linhaDoEndereco } from "./Perfil.tsx";
+import { useConta } from "./Site.tsx";
+import { Campo, Erro, Foto, Quantidade, Topo, WhatsApp } from "./ui.tsx";
+
+export function Pedido() {
+  const { eu, erroDaConta } = useConta();
+  const { linhas, total } = useCarrinho();
+  return (
+    <>
+      <Topo titulo="Seu pedido" />
+      <div className="mx-auto max-w-7xl px-4 pt-8 pb-36 md:px-8 md:pt-12">
+      {!linhas.length ? <div className="grid justify-items-start gap-6"><p>Ainda não tem nada aqui. Escolha uma pizza para começar.</p><Link to="/cardapio" className="botao">Ver cardápio</Link></div> : (
+        <div className="grid items-start gap-x-20 gap-y-12 lg:grid-cols-2">
+          <section aria-label="Itens" className="lg:sticky lg:top-28">
+            <ul>
+              {linhas.map(({ linha, item }) => (
+                <li key={`${linha.id} ${linha.obs}`} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-4 gap-y-2 border-b border-linha py-4">
+                  <span className="aspect-square overflow-hidden rounded-xl"><Foto src={item.foto} /></span>
+                  <div className="min-w-0"><h2 className="font-sans text-lg! leading-snug! font-semibold!">{item.nome}</h2>{linha.obs && <p className="text-base leading-tight text-cinza wrap-anywhere">{linha.obs}</p>}<p className="mt-1 font-semibold tabular-nums">{reais(item.preco * linha.qtd)}</p></div>
+                  <Quantidade min={0} max={LIMITE} qtd={linha.qtd} nome={item.nome} aoMudar={(n) => mudaQtd(linha, n)} />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 flex justify-between text-2xl font-semibold"><span>Total</span><span className="tabular-nums">{reais(total)}</span></p>
+            <Link to="/cardapio" className="texto mt-2">Escolher mais</Link>
+          </section>
+          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, informe seu e-mail e mandamos um código. O que você escolheu continua guardado." /> : erroDaConta ? <Erro>{erroDaConta}</Erro> : <p role="status">Carregando…</p>}
+        </div>
+      )}
+      </div>
+    </>
+  );
+}
+
+function Fechar({ eu }: { eu: Eu }) {
+  const { linhas, total } = useCarrinho();
+  const { ocupado, erro, executar } = useAcao();
+  const ir = useNavigate();
+  const [tipo, setTipo] = useState("entrega");
+  const [pagamento, setPagamento] = useState<Pagamento>("pix");
+  const [troco, setTroco] = useState("");
+  const [escolhido, setEscolhido] = useState<number>();
+  const [novo, setNovo] = useState(false);
+  const { aberta, texto } = situacao();
+  const entrega = tipo === "entrega", formEndereco = novo || !eu.enderecos.length;
+  const endereco = eu.enderecos.find((x) => x.id === escolhido) ?? eu.enderecos[0]; // o primeiro é o último usado
+  const enviar = (e: FormEvent) => {
+    e.preventDefault();
+    executar(async () => {
+      const paraTroco = pagamento === "dinheiro" ? centavos(troco) : null;
+      if (Number.isNaN(paraTroco)) throw new Error("Troco: digite um valor como 100,00, ou deixe vazio.");
+      const p = await api<TipoPedido>("/pedidos", { tipo, endereco_id: entrega ? endereco?.id : null, pagamento, troco: paraTroco, total, itens: linhas.map((l) => l.linha) });
+      esvazia();
+      ir("/perfil", { replace: true });
+      // Na mesma aba: aberto em outra depois da espera, o navegador bloquearia. O Voltar cai no Perfil, com o pedido salvo.
+      location.assign(zap(WHATSAPP, mensagem(p)));
+    });
+  };
+  return (
+    <div className="grid gap-9">
+      <p className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linha pb-2"><span><strong className="font-semibold">{eu.nome}</strong>, <span className="tabular-nums">{telefone(eu.telefone)}</span></span><Link to="/perfil" className="texto">Alterar</Link></p>
+      <section aria-labelledby="t-receber" className="@container grid gap-4">
+        <h2 id="t-receber" className="text-3xl!">Como quer receber</h2>
+        <SegmentedControl aria-labelledby="t-receber" className="escolha" value={tipo} onValueChange={setTipo} items={[{ value: "entrega", label: "Entrega" }, { value: "retirada", label: "Vou retirar" }]} />
+        {!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. O horário a gente combina pelo WhatsApp.</p> : (
+          <>
+            {eu.enderecos.length > 0 && (
+              <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">
+                {eu.enderecos.map((x) => (
+                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => setEscolhido(x.id)} className="size-5 shrink-0 accent-verde" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
+                ))}
+              </div>
+            )}
+            {formEndereco ? <FormEndereco aoSalvar={(id) => (setEscolhido(id), setNovo(false))} aoVoltar={eu.enderecos.length ? () => setNovo(false) : undefined} />
+              : <button type="button" className="texto justify-self-start" onClick={() => setNovo(true)}>Entregar em outro endereço</button>}
+            <p className="text-base text-cinza">A taxa de entrega é combinada pelo WhatsApp.</p>
+          </>
+        )}
+      </section>
+      <form onSubmit={enviar} className="@container grid gap-4">
+        <h2 id="t-pagar" className="text-3xl!">Como vai pagar</h2>
+        <SegmentedControl aria-labelledby="t-pagar" className="escolha" value={pagamento} onValueChange={(v) => setPagamento(v as Pagamento)} items={Object.entries(PAGAMENTOS).map(([value, label]) => ({ value, label }))} />
+        {pagamento === "dinheiro" && <Campo nome="Troco para quanto?" value={troco} onChange={(e) => setTroco(e.target.value)} inputMode="decimal" placeholder="Deixe vazio se não precisa" />}
+        <p className="text-base text-cinza">Nada é cobrado pelo site. Você acerta direto com a pizzaria.</p>
+        <Erro>{erro}</Erro>
+        {!aberta && <p className="cartao">Estamos fechados. {texto}, e seu pedido fica guardado até lá.{import.meta.env.DEV && " (No teste dá para enviar assim mesmo.)"}</p>}
+        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && !endereco)} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
+        <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>
+      </form>
+    </div>
+  );
+}

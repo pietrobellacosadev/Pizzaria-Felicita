@@ -1,0 +1,74 @@
+@import "tailwindcss";
+@import "@fontsource-variable/cormorant-garamond/wght.css";
+@import "@fontsource-variable/figtree/wght.css";
+
+/* As cores são as da logo: vinho pede e adiciona, verde confirma, ouro separa. */
+@theme {
+  --color-vinho: #850e1c;
+  --color-verde: #1b442a;
+  --color-ouro: #e8c87d;
+  --color-creme: #faf0d2;
+  --color-noite: #1c120d;
+  --color-papel: #faf8f4;
+  --color-areia: #f3eee5;
+  --color-tinta: #241611;
+  --color-cinza: #6b5a53;
+  --color-linha: rgb(36 22 17 / 0.12);
+  --font-titulo: "Cormorant Garamond Variable", Georgia, serif;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+}
+:root {
+  --lg-fill: var(--color-vinho);
+  --lg-ring: var(--color-vinho);
+  --lg-segment-thumb: var(--color-verde);
+  color-scheme: light;
+}
+
+@layer base {
+  html { scrollbar-width: thin; scrollbar-color: rgb(36 22 17 / 0.3) transparent; }
+  body { @apply bg-papel font-sans text-[1.0625rem] leading-relaxed text-tinta antialiased; }
+  h1, h2 { @apply font-titulo font-medium text-balance lining-nums; }
+  h1 { @apply text-[2.75rem] leading-[1.08] sm:text-6xl; }
+  h2 { @apply text-4xl leading-[1.12] sm:text-[2.75rem]; }
+  h3 { @apply text-lg leading-snug font-semibold; }
+  a, button, input { @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ouro; }
+  button:not(:disabled) { cursor: pointer; }
+  a, button, label { touch-action: manipulation; }
+  ::selection { background: var(--color-ouro); color: var(--color-tinta); }
+}
+
+@layer components {
+  .botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-vinho px-7 text-center font-semibold text-white; transition: background-color 0.2s, transform 0.25s cubic-bezier(.2, .8, .2, 1); }
+  .botao:hover:not(:disabled) { background: #a01425; }
+  .botao:active:not(:disabled), .vidro-botao:active { transform: scale(0.97); }
+  .botao:disabled { @apply bg-tinta/12 text-cinza; }
+  .botao.zap { @apply bg-verde; }
+  .botao.zap:hover:not(:disabled) { background: #256139; }
+  .vazado { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/30 px-6 font-semibold; transition: background-color 0.2s; }
+  .vazado:hover { @apply bg-tinta/6; }
+  .vidro-botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full px-7 font-semibold text-white; }
+  .vidro-botao { background: rgb(28 18 13 / 0.32); }
+  .borda { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-vinho px-6 text-center font-semibold text-vinho; transition: background-color 0.2s, color 0.2s; }
+  .borda:hover { @apply bg-vinho text-white; }
+  .texto { @apply inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-4; }
+  .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-white px-3.5 text-base; }
+  .campo:user-invalid { @apply border-vinho; }
+  .cartao { @apply rounded-2xl border border-linha bg-white p-5; }
+  /* Texto sobre foto: a sombra segura a leitura onde a foto clareia. */
+  .sobre-foto { text-shadow: 0 1px 14px rgb(0 0 0 / 0.55); }
+}
+
+/* Controles do Glisse no tamanho do dedo. */
+.escolha.escolha { --lg-control-size: 48px; --lg-tab-width: calc(100cqw / var(--lg-tabs)); --lg-segment-label: var(--color-tinta); }
+.escolha.escolha .lg-tab { font-size: 1rem; font-weight: 600; }
+.escolha:not([data-lifted]) .lg-tab.lg-tab[data-selected] { color: white; }
+nav[data-theme] .lg-tab-bar { --lg-field-glass: rgb(250 248 244 / 0.84); --lg-tab-selected: var(--color-vinho); --lg-tab-width: min(88px, calc((100vw - 32px) / 4)); }
+nav[data-theme="dark"] .lg-tab-bar.lg-tab-bar { --lg-field-glass: rgb(28 18 13 / 0.58); --lg-tab-selected: var(--color-ouro); --lg-muted: rgb(255 255 255 / 0.9); }
+/* Onde há leitura é papel: o vidro quase opaco não deixa o que está atrás sujar o texto. */
+.lg-glass.topo.topo { --lg-glass: rgb(250 248 244 / 0.86); }
+dialog .lg-sheet-panel.lg-glass { --lg-glass: rgb(250 248 244 / 0.95); }
+/* Com o teclado do celular aberto, o menu subiria para cima do campo que está sendo preenchido. */
+@media (width < 48rem) { :root:has(main input:not([type="radio"]):focus) nav { visibility: hidden; } }
+
+/* As opções com rádio: a escolhida ganha a cor da faixa da logo. */
+.opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-white p-4 transition-colors has-checked:border-verde has-checked:bg-verde/7; }
