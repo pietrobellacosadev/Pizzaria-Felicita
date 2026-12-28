@@ -61,7 +61,7 @@ export function Inicio() {
         <div aria-hidden className="absolute inset-0 bg-linear-to-t from-noite/90 via-noite/60 to-transparent md:bg-linear-to-r md:from-noite/90 md:via-noite/50" />
         <m.div {...aparece()} className="relative mx-auto w-full max-w-6xl px-4 py-12 md:px-8">
           <h2 className="max-w-md text-white text-5xl! md:text-7xl!">Hoje pede pizza</h2>
-          <p className="mt-4 max-w-sm text-lg text-balance">Aberto de sexta a domingo, {HORARIO.horas}.</p>
+          <p className="mt-4 max-w-sm text-lg text-balance">Aberto de {HORARIO.dias.toLowerCase()}, {HORARIO.horas}.</p>
           <Link to="/cardapio" className="botao mt-7 bg-white! text-vinho!">Escolher a minha</Link>
         </m.div>
       </section>

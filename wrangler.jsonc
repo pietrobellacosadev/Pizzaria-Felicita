@@ -1,16 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  // A publicação, no Cloudflare Pages: `npm run deploy`. O que muda para rodar no computador está em vite.config.ts.
   "name": "pizzaria-felicita",
+  "pages_build_output_dir": "dist/client",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "./worker/index.ts",
-  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
-  // Troque o database_id depois de `wrangler d1 create pizzaria-felicita`.
   "d1_databases": [
     { "binding": "DB", "database_name": "pizzaria-felicita", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "db/migrations" }
   ],
-  // Guarda os erros, sem registrar cada visita: o registro teria o endereço de internet do cliente.
-  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
-  // O segredo RESEND_SEGREDO vai em `wrangler secret put`, nunca aqui.
-  "vars": { "REMETENTE": "Pizzaria Felicità <onboarding@resend.dev>" } // endereço de teste do Resend, que só entrega para o dono da conta; no site de verdade, use um do domínio confirmado nele
+  // RESEND_SEGREDO e EQUIPE são segredos, cadastrados no Cloudflare e nunca aqui.
+  "vars": { "REMETENTE": "Pizzaria Felicità <onboarding@resend.dev>" } // endereço de teste do Resend, que só entrega para o dono da conta; troque por um do domínio confirmado nele
 }

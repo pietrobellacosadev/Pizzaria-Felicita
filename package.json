@@ -2,12 +2,13 @@
   "name": "pizzaria-felicita",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.22.0" },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --test \"test/*.test.ts\"",
     "db": "wrangler d1 migrations apply DB --local",
-    "deploy": "npm test && npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "npm test && npm run build && node -e \"fs.rmSync('.wrangler/deploy',{recursive:true,force:true})\" && wrangler d1 migrations apply DB --remote && wrangler pages deploy --branch main"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^6.0.1",

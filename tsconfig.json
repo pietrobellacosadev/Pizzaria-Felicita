@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "worker", "compartilhado"]
+  "include": ["src", "worker", "compartilhado", "functions", "test"]
 }

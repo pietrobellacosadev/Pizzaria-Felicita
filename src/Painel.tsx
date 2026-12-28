@@ -6,19 +6,19 @@ import { api, centavos, useAcao } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
 import { Entrar } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, EsperaCardapio, Foto, Icone, Topo } from "./ui.tsx";
+import { Campo, Erro, EsperaCardapio, Falha, Foto, Icone, Topo } from "./ui.tsx";
 
 type Ficha = { tipo: "secao"; secao?: Secao } | { tipo: "item"; secao: Secao; item?: Item };
 type Apagar = { rota: string; nome: string; aviso: string };
 
-export default function Painel() {
-  const { eu, erroDaConta } = useConta();
+export function Painel() {
+  const { eu, erroDaConta, recarregar } = useConta();
   return (
     <>
       <Topo titulo="Painel do cardápio" />
       <div className="mx-auto max-w-6xl px-4 pt-6 pb-36 md:px-8">
         {eu?.equipe ? <Editor /> : eu ? <p>Esta parte é só da pizzaria. Você entrou como <strong className="wrap-anywhere">{eu.email}</strong>.</p>
-          : eu === null ? <Entrar titulo="h2" frase="Use o e-mail da pizzaria." /> : erroDaConta ? <Erro>{erroDaConta}</Erro> : <p role="status">Carregando…</p>}
+          : eu === null ? <Entrar titulo="h2" frase="Use o e-mail da pizzaria." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
       </div>
     </>
   );

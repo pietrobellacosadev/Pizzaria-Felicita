@@ -41,7 +41,26 @@ function lugar(d: Record<string, unknown>) {
   return [cep, texto(d.rua, "a rua", 120, true), texto(d.numero, "o número", 20, true), texto(d.complemento, "o complemento", 80), texto(d.bairro, "o bairro", 80, true), texto(d.cidade, "a cidade", 80, true)];
 }
 
-app.use("/api/*", secureHeaders(), csrf(), async (c, next) => {
+app.use("/api/*", secureHeaders(), csrf());
+
+// ---------- Cardápio ----------
+// Antes da sessão: é público e não espera a consulta dela.
+app.get("/api/cardapio", async (c) => {
+  const [secoes, itens] = await c.env.DB.batch<any>([
+    c.env.DB.prepare("SELECT id, nome FROM secoes ORDER BY ordem, id"),
+    c.env.DB.prepare("SELECT id, secao_id, nome, descricao, preco, foto, esgotado FROM itens ORDER BY ordem, id"),
+  ]);
+  c.header("Cache-Control", "no-cache");
+  return c.json(secoes.results.map((s): Secao => ({ ...s, itens: itens.results.filter((i) => i.secao_id === s.id).map(({ secao_id, ...i }): Item => ({ ...i, esgotado: !!i.esgotado })) })));
+});
+app.get("/api/fotos/:id", async (c) => {
+  const dados = await c.env.DB.prepare("SELECT dados FROM fotos WHERE id = ?").bind(c.req.param("id")).first<string>("dados");
+  if (!dados) falha(404, "Essa foto não existe mais.");
+  return c.body(Buffer.from(dados, "base64"), 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" }); // foto nova ganha endereço novo
+});
+
+// ---------- Sessão ----------
+app.use("/api/*", async (c, next) => {
   const token = getCookie(c, "sessao");
   c.set("cliente", token ? await c.env.DB.prepare("SELECT cliente_id FROM sessoes WHERE token = ? AND expira_em > ?").bind(await hash(token), Date.now()).first<number>("cliente_id") : null);
   await next();
@@ -65,7 +84,7 @@ app.post("/api/codigo", async (c) => {
   // shortcut: 90 códigos por dia no total, porque o plano grátis do Resend manda 100; subir junto com o plano.
   const novo = await db.prepare(
     `INSERT INTO codigos (pedido, email, ip, hash, criado_em) SELECT ?1, ?2, ?3, ?4, ?5
-     WHERE ?6 OR ((SELECT count(*) FROM codigos WHERE ip = ?3) < 20 AND (SELECT count(*) FROM codigos WHERE email = ?2) < 6 AND (SELECT count(*) FROM codigos) < 90)`,
+     WHERE ?6 OR ((SELECT count(*) FROM codigos WHERE ip = ?3) < 20 AND (SELECT count(*) FROM codigos WHERE email = ?2 AND criado_em > ?5 - 3600000) < 6 AND (SELECT count(*) FROM codigos) < 90)`,
   ).bind(pedido, email, ip, await hash(pedido + codigo), Date.now(), import.meta.env?.DEV ? 1 : 0).run();
   if (!novo.meta.changes) falha(429, "Muitos códigos pedidos. Tente de novo mais tarde ou peça pelo WhatsApp.");
   if (import.meta.env?.DEV) return c.json({ pedido, codigo }); // só no computador de desenvolvimento: sai do código publicado
@@ -111,7 +130,7 @@ app.post("/api/cadastro", async (c) => {
   const email = await db.prepare("UPDATE codigos SET validado_em = NULL WHERE pedido = ? AND validado_em > ? RETURNING email").bind(String(d.pedido ?? ""), Date.now() - 3_600_000).first<string>("email");
   if (!email) falha(409, "Seu código venceu. Volte e peça outro.");
   await db.batch([
-    db.prepare("INSERT INTO clientes (email, nome, telefone, criado_em) VALUES (?, ?, ?, ?)").bind(email, ...quem, Date.now()),
+    db.prepare("INSERT INTO clientes (email, nome, telefone, criado_em) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, telefone = excluded.telefone").bind(email, ...quem, Date.now()),
     db.prepare(`INSERT INTO enderecos (cliente_id, ${LUGAR}, usado_em) SELECT id, ?, ?, ?, ?, ?, ?, ? FROM clientes WHERE email = ?`).bind(...onde, Date.now(), email),
   ]);
   await abreSessao(c, (await db.prepare("SELECT id FROM clientes WHERE email = ?").bind(email).first<number>("id"))!);
@@ -123,21 +142,6 @@ app.post("/api/sair", async (c) => {
   if (token) await c.env.DB.prepare("DELETE FROM sessoes WHERE token = ?").bind(await hash(token)).run();
   deleteCookie(c, "sessao", { path: "/" });
   return c.json({ ok: true });
-});
-
-// ---------- Cardápio ----------
-app.get("/api/cardapio", async (c) => {
-  const [secoes, itens] = await c.env.DB.batch<any>([
-    c.env.DB.prepare("SELECT id, nome FROM secoes ORDER BY ordem, id"),
-    c.env.DB.prepare("SELECT id, secao_id, nome, descricao, preco, foto, esgotado FROM itens ORDER BY ordem, id"),
-  ]);
-  c.header("Cache-Control", "no-cache");
-  return c.json(secoes.results.map((s): Secao => ({ ...s, itens: itens.results.filter((i) => i.secao_id === s.id).map(({ secao_id, ...i }): Item => ({ ...i, esgotado: !!i.esgotado })) })));
-});
-app.get("/api/fotos/:id", async (c) => {
-  const dados = await c.env.DB.prepare("SELECT dados FROM fotos WHERE id = ?").bind(c.req.param("id")).first<string>("dados");
-  if (!dados) falha(404, "Essa foto não existe mais.");
-  return c.body(Buffer.from(dados, "base64"), 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" }); // foto nova ganha endereço novo
 });
 
 // ---------- Painel ----------
@@ -215,6 +219,13 @@ app.get("/api/eu", async (c) => {
 app.put("/api/eu", async (c) => {
   const id = dono(c);
   await c.env.DB.prepare("UPDATE clientes SET nome = ?, telefone = ? WHERE id = ?").bind(...pessoa(await corpo(c)), id).run();
+  return c.json({ ok: true });
+});
+/** Leva junto pedidos e endereços: quem pede para sair tem direito a não deixar nada. */
+app.delete("/api/eu", async (c) => {
+  const id = dono(c), db = c.env.DB;
+  await db.batch([...["pedidos", "enderecos", "sessoes"].map((t) => db.prepare(`DELETE FROM ${t} WHERE cliente_id = ?`).bind(id)), db.prepare("DELETE FROM clientes WHERE id = ?").bind(id)]);
+  deleteCookie(c, "sessao", { path: "/" });
   return c.json({ ok: true });
 });
 app.post("/api/enderecos", async (c) => {

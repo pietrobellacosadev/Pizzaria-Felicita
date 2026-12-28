@@ -2,7 +2,8 @@
 // Conta, endereços e pedidos nunca ficam guardados aqui.
 const CAIXA = "felicita-1";
 
-self.addEventListener("install", (e) => e.waitUntil(caches.open(CAIXA).then((c) => c.add("/")).then(() => self.skipWaiting())));
+// Os arquivos da página já desceram antes de este começar a valer: sem buscá-los aqui, a primeira abertura sem internet seria uma tela branca.
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CAIXA).then(async (c) => c.addAll(["/", "/api/cardapio", ...(await (await fetch("/")).text()).match(/\/assets\/[^"]+/g)])).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (e) => {

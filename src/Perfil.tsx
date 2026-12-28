@@ -1,4 +1,4 @@
-import { SegmentedControl } from "glisse";
+import { Dialog, SegmentedControl } from "glisse";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type ChangeEvent, type FormEvent, useEffect, useState, useLayoutEffect, useRef } from "react";
@@ -8,7 +8,7 @@ import { WHATSAPP } from "../compartilhado/loja.ts";
 import { formaDePagar, mensagem, type Pedido, reais, telefone } from "../compartilhado/pedido.ts";
 import { api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, Foto, Topo, WhatsApp } from "./ui.tsx";
+import { Campo, Erro, Falha, Foto, Topo, WhatsApp } from "./ui.tsx";
 
 export const linhaDoEndereco = (e: Endereco) => [e.rua, e.numero, e.complemento].filter(Boolean).join(", ");
 const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)));
@@ -81,26 +81,49 @@ export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar
   );
 }
 
+/** O acesso em andamento fica nesta aba por 10 minutos, o prazo do código: sair para ler o e-mail não pode custar outro. */
+const ACESSO = "felicita:acesso";
+type Passo = "dados" | "codigo" | "cadastro";
+type Acesso = { modo: string; passo: Passo; dados: Record<string, string>; envio: { pedido: string; codigo?: string }; ate: number };
+function acessoAberto(): Acesso | null {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(ACESSO)!) as Acesso | null;
+    return a && a.ate > Date.now() ? a : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Entrar pede só o e-mail. Criar conta pede tudo antes. Nos dois, um código confirma que o e-mail é da pessoa. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
   const { recarregar, erroDaConta } = useConta();
   const { ocupado, erro, setErro, executar } = useAcao();
-  const [modo, setModo] = useState("entrar");
-  const [passo, setPasso] = useState<"dados" | "codigo" | "cadastro">("dados");
-  const [dados, setDados] = useState<Record<string, string>>({}); // o que já foi digitado, para não pedir duas vezes
-  const [envio, setEnvio] = useState<{ pedido: string; codigo?: string }>({ pedido: "" });
+  const [antes] = useState(acessoAberto);
+  const [modo, setModo] = useState(antes?.modo ?? "entrar");
+  const [passo, setPasso] = useState<Passo>(antes?.passo ?? "dados");
+  const [dados, setDados] = useState(antes?.dados ?? {}); // o que já foi digitado, para não pedir duas vezes
+  const [envio, setEnvio] = useState<Acesso["envio"]>(antes?.envio ?? { pedido: "" });
+  const [ate, setAte] = useState(antes?.ate ?? 0);
+  useEffect(() => {
+    try {
+      if (passo === "dados") sessionStorage.removeItem(ACESSO);
+      else sessionStorage.setItem(ACESSO, JSON.stringify({ modo, passo, dados, envio, ate } satisfies Acesso));
+    } catch {} // sem espaço ou em aba anônima, vale só enquanto a tela estiver aberta
+  }, [modo, passo, dados, envio, ate]);
+  // A sessão pode ter aberto numa tentativa cuja resposta se perdeu: relê a conta antes de mostrar a recusa.
+  const confere = async (e: unknown): Promise<never> => { await recarregar(); throw e; };
   const cria = modo === "criar";
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     const d = { ...dados, ...(campos(e) as Record<string, string>) };
     setDados(d);
     executar(async () => {
-      if (passo === "dados") return setEnvio(await api("/codigo", { email: d.email })), setPasso("codigo");
+      if (passo === "dados") return setEnvio(await api("/codigo", { email: d.email })), setAte(Date.now() + 600_000), setPasso("codigo");
       const { pedido } = envio;
-      if (passo === "cadastro") await api("/cadastro", { ...d, pedido });
-      else if ((await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido })).cadastro) {
+      if (passo === "cadastro") await api("/cadastro", { ...d, pedido }).catch(confere);
+      else if ((await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido }).catch(confere)).cadastro) {
         // Quem pediu para entrar ainda não tem conta; quem está criando só volta aqui se algum dado for recusado, porque o código já foi gasto.
         if (!cria) return setPasso("cadastro");
-        await api("/cadastro", { ...d, pedido }).catch((e) => { setPasso("cadastro"); throw e; });
+        await api("/cadastro", { ...d, pedido }).catch((e) => (setPasso("cadastro"), confere(e)));
       }
       // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar. O código já foi gasto, então um dado recusado avisa, mas não barra a entrada.
       else if (cria) try {
@@ -112,6 +135,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
       }
       mostra();
       await recarregar();
+      sessionStorage.removeItem(ACESSO);
     });
   };
   // Um formulário comprido dá lugar a outro curto: sem isto a tela ficaria parada no rodapé.
@@ -125,7 +149,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   };
   const volta = () => (setErro(""), setPasso("dados"));
   const titulo = passo === "codigo" ? "Confira seu e-mail" : passo === "cadastro" ? "Falta só o cadastro" : cria ? "Crie sua conta" : "Entre na sua conta";
-  const ficha = <><CamposDaPessoa eu={dados} /><h3 className="mt-2">Endereço de entrega</h3><CamposDoEndereco e={dados} /></>;
+  const ficha = <><CamposDaPessoa eu={dados} /><h3 className="mt-2">Endereço de entrega</h3><CamposDoEndereco e={dados} /><p className="text-base text-cinza">Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p></>;
   return (
     <div ref={caixa} className="@container grid w-full max-w-lg scroll-mt-24 gap-6">
       {passo === "dados" && <SegmentedControl aria-label="Entrar ou criar conta" className="escolha" value={modo} onValueChange={troca} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} />}
@@ -135,7 +159,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
             <Titulo className="text-[2.75rem]! leading-none!">{titulo}</Titulo>
             <p className="mt-3">{passo === "codigo" ? <>Mandamos um código para <strong className="wrap-anywhere">{dados.email}</strong>. Olhe também no spam.</>
               : passo === "cadastro" ? <>Ainda não há conta com <strong className="wrap-anywhere">{dados.email}</strong>. Complete os dados para criar.</>
-              : cria ? "É uma vez só, sem senha para decorar. Usamos esses dados apenas para o seu pedido." : frase}</p>
+              : cria ? "É uma vez só, sem senha para decorar." : frase}</p>
           </div>
           {passo === "dados" && <Campo nome="E-mail" name="email" type="email" required autoComplete="email" maxLength={200} defaultValue={dados.email} />}
           {passo === "codigo" && (
@@ -161,7 +185,7 @@ export function Perfil() {
     <section className="grid min-h-svh lg:grid-cols-2">
       <div className="max-lg:hidden"><Foto src={foto("1565299624946-b28f40a0ae38", 1100, 1300, 0.45)} loading="eager" /></div>
       <div className="grid content-center justify-items-center px-4 pt-24 pb-20 sm:px-8">
-      {eu === null ? <Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
+      {eu === null ? <Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
       </div>
     </section>
   );
@@ -171,6 +195,7 @@ function Conta({ eu }: { eu: Eu }) {
   const { recarregar } = useConta();
   const { ocupado, erro, executar } = useAcao();
   const [edita, setEdita] = useState<"dados" | "novo" | number | null>(null);
+  const [apaga, setApaga] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>();
   const [erroPedidos, setErroPedidos] = useState("");
   useEffect(() => void api<Pedido[]>("/pedidos").then(setPedidos, (e) => setErroPedidos(e.message)), []);
@@ -219,7 +244,13 @@ function Conta({ eu }: { eu: Eu }) {
             ) : (
               <div className="cartao mt-5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><button type="button" className="texto mt-1" onClick={() => setEdita("dados")}>Editar</button></div>
             )}
-            <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button></div>
+            <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button><button type="button" className="texto justify-self-center" onClick={() => setApaga(true)}>Apagar minha conta</button></div>
+            <Dialog className="ajuda" open={apaga} onOpenChange={setApaga} title="Apagar sua conta?" description="Seus dados, endereços e o histórico de pedidos somem do site. Não dá para desfazer." actions={
+              <>
+                <button type="button" className="vazado flex-1 text-base!" onClick={() => setApaga(false)}>Voltar</button>
+                <button type="button" className="botao min-h-12! flex-1 text-base!" onClick={() => (setApaga(false), executar(async () => (await api("/eu", undefined, "DELETE"), await recarregar())))}>Apagar</button>
+              </>
+            } />
           </section>
         </div>
       </div>

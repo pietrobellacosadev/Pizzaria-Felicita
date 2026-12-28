@@ -3,7 +3,7 @@ export const RUA = "Rua Fortunato Lira, 451", BAIRRO = "Jardim Boa Esperança", 
 export const ENDERECO = `${RUA}, ${BAIRRO}, ${CIDADE}`;
 /** O que o Google Maps procura, já no formato de link. Sem CEP: rua e número bastam para cair no ponto certo. */
 export const LUGAR = encodeURIComponent(`${ENDERECO}, SP`);
-/** Dias em que abre (0 é domingo) e o horário, na hora de Brasília. */
+/** Dias em que abre (0 é domingo) e o horário, na hora de Brasília. Mudou o dia? Mude também HORARIO.dias e SEMANA, logo abaixo. */
 const DIAS = [5, 6, 0], ABRE = 18, FECHA = 22;
 export const HORARIO = { dias: "Sexta a domingo", horas: `das ${ABRE}h às ${FECHA}h` };
 export const SEMANA = [["Segunda a quinta", "Fechado"], ["Sexta", `${ABRE}h às ${FECHA}h`], ["Sábado", `${ABRE}h às ${FECHA}h`], ["Domingo", `${ABRE}h às ${FECHA}h`]];

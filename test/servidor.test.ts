@@ -104,6 +104,8 @@ test("e-mail que não sai vira aviso e não gasta o limite; o sétimo código é
   emailCai = false;
   for (let i = 0; i < 6; i++) assert.equal((await f("POST", "/codigo", { email: "a@x.com" })).status, 200);
   assert.equal((await f("POST", "/codigo", { email: "a@x.com" })).status, 429);
+  mock.timers.setTime(SABADO + 3_601_000);
+  assert.equal((await f("POST", "/codigo", { email: "a@x.com" })).status, 200); // o bloqueio dura uma hora, não o dia
 });
 
 test("pedido usa o preço do servidor, guarda o histórico e monta a mensagem", async () => {
@@ -201,4 +203,27 @@ test("ninguém vê nem mexe no que é de outra pessoa", async () => {
   await bia("DELETE", `/enderecos/${id}`);
   assert.equal((await ana("GET", "/eu")).d.enderecos.length, 1);
   assert.equal((await bia("POST", "/pedidos", compra({ tipo: "entrega", endereco_id: id }))).status, 400);
+});
+
+test("código fora da resposta e de uso único, sessão que vence, origem conferida e limites por cliente", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), f = loja.pessoa();
+  const { d } = await f("POST", "/codigo", { email: "ana@x.com" });
+  assert.deepEqual(Object.keys(d), ["pedido"]);
+  assert.equal((await f("POST", "/entrar", { ...d, codigo })).status, 200);
+  assert.equal((await f("POST", "/entrar", { ...d, codigo })).status, 400);
+  assert.equal((await servidor.request("http://x/api/sair", { method: "POST", headers: { "content-type": "text/plain", origin: "http://y" }, body: "{}" })).status, 403);
+  for (let i = 0; i < 11; i++) assert.equal((await ana("POST", "/pedidos", compra())).status, i < 10 ? 201 : 429);
+  for (let i = 1; i < 11; i++) assert.equal((await ana("POST", "/enderecos", CADASTRO)).status, i < 10 ? 201 : 409); // o cadastro já guardou um
+  mock.timers.setTime(SABADO + 91 * 86_400_000);
+  assert.equal((await ana("GET", "/eu")).d, null);
+});
+
+test("apagar a conta leva tudo da pessoa e nada dos outros", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), bia = await cliente(loja, "bia@x.com");
+  for (const f of [ana, bia]) assert.equal((await f("POST", "/pedidos", compra())).status, 201);
+  assert.equal((await ana("DELETE", "/eu")).status, 200);
+  assert.equal((await ana("GET", "/eu")).d, null);
+  for (const t of ["clientes", "enderecos", "pedidos", "sessoes"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
+  assert.equal((await bia("GET", "/pedidos")).d.length, 1);
+  assert.equal((await loja.pessoa()("DELETE", "/eu")).status, 401);
 });

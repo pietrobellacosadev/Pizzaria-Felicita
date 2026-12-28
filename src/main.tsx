@@ -1,16 +1,15 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./aplicativo.ts";
 import { Cardapio } from "./TelaCardapio.tsx";
 import "./estilo.css";
 import { Inicio } from "./Inicio.tsx";
+import { Painel } from "./Painel.tsx";
 import { Pedido } from "./Pedido.tsx";
 import { Perfil } from "./Perfil.tsx";
 import { Site } from "./Site.tsx";
-
-const Painel = lazy(() => import("./Painel.tsx")); // só a pizzaria baixa
 
 createRoot(document.getElementById("app")!).render(
   <StrictMode>
@@ -23,7 +22,7 @@ createRoot(document.getElementById("app")!).render(
               <Route path="cardapio" element={<Cardapio />} />
               <Route path="pedido" element={<Pedido />} />
               <Route path="perfil" element={<Perfil />} />
-              <Route path="painel" element={<Suspense fallback={null}><Painel /></Suspense>} />
+              <Route path="painel" element={<Painel />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

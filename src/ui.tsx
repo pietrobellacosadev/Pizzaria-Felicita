@@ -55,7 +55,7 @@ export function useSituacao() {
 /** No lugar do cardápio, até ele chegar. */
 export function EsperaCardapio() {
   const { erro } = useCardapio();
-  return erro ? <div className="grid justify-items-start gap-4"><Erro>{erro}</Erro><button type="button" className="vazado" onClick={atualizaCardapio}>Tentar de novo</button></div> : <p role="status">Carregando o cardápio…</p>;
+  return erro ? <Falha erro={erro} tentar={atualizaCardapio} /> : <p role="status">Carregando o cardápio…</p>;
 }
 
 /** Abertura das telas de dentro. */
@@ -77,6 +77,7 @@ export function Quantidade({ qtd, aoMudar, nome, min = 1, max }: { qtd: number; 
 }
 
 export const Erro = ({ children }: { children?: ReactNode }) => (children ? <p role="alert" className="rounded-xl bg-vinho px-4 py-3 font-medium text-white">{children}</p> : null);
+export const Falha = ({ erro, tentar }: { erro: string; tentar: () => void }) => <div className="grid justify-items-start gap-4"><Erro>{erro}</Erro><button type="button" className="vazado" onClick={tentar}>Tentar de novo</button></div>;
 export const Campo = ({ nome, className = "", ...resto }: { nome: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <label className={`grid content-start gap-1.5 ${className}`}><span className="text-base font-medium">{nome}</span><input className="campo" {...resto} /></label>
 );

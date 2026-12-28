@@ -8,7 +8,7 @@ import { atualizaCardapio, useCardapio } from "./cardapio.ts";
 import { esvazia, LIMITE, soEstas, mudaQtd, useCarrinho } from "./carrinho.ts";
 import { Entrar, FormEndereco, linhaDoEndereco } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, EsperaCardapio, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
+import { Campo, Erro, EsperaCardapio, Falha, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
 
 export function Pedido() {
   const { eu, erroDaConta, recarregar } = useConta();
@@ -34,7 +34,7 @@ export function Pedido() {
             <p className="mt-5 flex justify-between text-2xl font-semibold"><span>Total</span><span className="tabular-nums">{reais(total)}</span></p>
             <Link to="/cardapio" className="texto mt-2">Escolher mais</Link>
           </section>
-          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, mandamos um código para o seu e-mail. O que você escolheu continua guardado." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
+          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, mandamos um código para o seu e-mail. O que você escolheu continua guardado." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
         </div>
       )}
       </div>
@@ -42,18 +42,20 @@ export function Pedido() {
   );
 }
 
+const INICIO = { email: "", tipo: "entrega", pagamento: "pix" as Pagamento, troco: "", escolhido: undefined as number | undefined };
+let escolhas = INICIO; // fora da tela, para "Escolher mais" e "Alterar" não apagarem o que já foi marcado
+
 function Fechar({ eu }: { eu: Eu }) {
   const { linhas, total } = useCarrinho();
   const { ocupado, erro, executar } = useAcao();
   const ir = useNavigate();
-  const [tipo, setTipo] = useState("entrega");
-  const [pagamento, setPagamento] = useState<Pagamento>("pix");
-  const [troco, setTroco] = useState("");
-  const [escolhido, setEscolhido] = useState<number>();
+  const { recarregar } = useConta();
+  const [{ tipo, pagamento, troco, escolhido }, setEscolhas] = useState(escolhas.email === eu.email ? escolhas : { ...INICIO, email: eu.email });
+  const muda = (m: Partial<typeof INICIO>) => setEscolhas((a) => (escolhas = { ...a, ...m }));
   const [novo, setNovo] = useState(false);
   const { aberta, texto } = useSituacao();
   const entrega = tipo === "entrega", formEndereco = novo || !eu.enderecos.length;
-  const endereco = eu.enderecos.find((x) => x.id === escolhido) ?? eu.enderecos[0]; // o primeiro é o último usado
+  const endereco = escolhido ? eu.enderecos.find((x) => x.id === escolhido) : eu.enderecos[0]; // o primeiro é o último usado
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     executar(async () => {
@@ -64,6 +66,7 @@ function Fechar({ eu }: { eu: Eu }) {
         throw e;
       });
       esvazia();
+      escolhas = INICIO;
       ir("/perfil", { replace: true });
       // Na mesma aba: aberto em outra depois da espera, o navegador bloquearia. O Voltar cai no Perfil, com o pedido salvo.
       location.assign(zap(WHATSAPP, mensagem(p)));
@@ -74,17 +77,17 @@ function Fechar({ eu }: { eu: Eu }) {
       <p className="flex flex-wrap items-center justify-between gap-x-4 border-b border-linha pb-2"><span><strong className="font-semibold">{eu.nome}</strong>, <span className="tabular-nums">{telefone(eu.telefone)}</span></span><Link to="/perfil" className="texto">Alterar</Link></p>
       <section aria-labelledby="t-receber" className="@container grid gap-4">
         <h2 id="t-receber" className="text-3xl!">Como quer receber</h2>
-        <SegmentedControl aria-labelledby="t-receber" className="escolha" value={tipo} onValueChange={setTipo} items={[{ value: "entrega", label: "Entrega" }, { value: "retirada", label: "Vou retirar" }]} />
+        <SegmentedControl aria-labelledby="t-receber" className="escolha" value={tipo} onValueChange={(tipo) => muda({ tipo })} items={[{ value: "entrega", label: "Entrega" }, { value: "retirada", label: "Vou retirar" }]} />
         {!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. O horário a gente combina pelo WhatsApp.</p> : (
           <>
             {eu.enderecos.length > 0 && (
               <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">
                 {eu.enderecos.map((x) => (
-                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => (setEscolhido(x.id), setNovo(false))} className="size-5 shrink-0 accent-confirma" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
+                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x === endereco} onChange={() => (muda({ escolhido: x.id }), setNovo(false))} className="size-5 shrink-0 accent-confirma" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
                 ))}
               </div>
             )}
-            {formEndereco ? <FormEndereco aoSalvar={(id) => (setEscolhido(id), setNovo(false))} aoVoltar={eu.enderecos.length ? () => setNovo(false) : undefined} />
+            {formEndereco ? <FormEndereco aoSalvar={(id) => (muda({ escolhido: id }), setNovo(false))} aoVoltar={eu.enderecos.length ? () => setNovo(false) : undefined} />
               : <button type="button" className="texto justify-self-start" onClick={() => setNovo(true)}>Entregar em outro endereço</button>}
             <p className="text-base text-cinza">A taxa de entrega é combinada pelo WhatsApp.</p>
           </>
@@ -92,13 +95,14 @@ function Fechar({ eu }: { eu: Eu }) {
       </section>
       <form onSubmit={enviar} className="@container grid gap-4">
         <h2 id="t-pagar" className="text-3xl!">Como vai pagar</h2>
-        <SegmentedControl aria-labelledby="t-pagar" className="escolha" value={pagamento} onValueChange={(v) => setPagamento(v as Pagamento)} items={Object.entries(PAGAMENTOS).map(([value, label]) => ({ value, label }))} />
-        {pagamento === "dinheiro" && <Campo nome="Troco para quanto?" value={troco} onChange={(e) => setTroco(e.target.value)} inputMode="decimal" placeholder="Deixe vazio se não precisa" />}
+        <SegmentedControl aria-labelledby="t-pagar" className="escolha" value={pagamento} onValueChange={(v) => muda({ pagamento: v as Pagamento })} items={Object.entries(PAGAMENTOS).map(([value, label]) => ({ value, label }))} />
+        {pagamento === "dinheiro" && <Campo nome="Troco para quanto?" value={troco} onChange={(e) => muda({ troco: e.target.value })} inputMode="decimal" placeholder="Deixe vazio se não precisa" />}
         <p className="text-base text-cinza">Nada é cobrado pelo site. Você acerta direto com a pizzaria.</p>
         <Erro>{erro}</Erro>
         {!aberta && <p className="cartao">Estamos fechados. {texto}, e seu pedido fica guardado até lá.{import.meta.env.DEV && " (No teste dá para enviar assim mesmo.)"}</p>}
         {entrega && formEndereco && <p role="status" className="cartao">Salve o endereço da entrega para poder enviar.</p>}
-        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && formEndereco)} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
+        {entrega && !formEndereco && !endereco && <Erro>O endereço escolhido não apareceu na lista. Marque outro ou <button type="button" className="underline underline-offset-4" onClick={recarregar}>atualize a lista</button>.</Erro>}
+        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && (formEndereco || !endereco))} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
         <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>
       </form>
     </div>
