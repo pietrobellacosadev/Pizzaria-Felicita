@@ -40,6 +40,7 @@
   --lg-fill: var(--color-vinho);
   --lg-ring: var(--color-vinho);
   --lg-segment-thumb: var(--color-verde);
+  --lg-on: #2f7a4b;
 }
 :root[data-theme="light"] { color-scheme: light; }
 
