@@ -3,7 +3,7 @@ import * as m from "motion/react-m";
 import { type ComponentProps, useRef } from "react";
 import { Link } from "react-router";
 import { foto } from "../compartilhado/cardapio.ts";
-import { ENDERECO, HORARIO, LUGAR, SEMANA } from "../compartilhado/loja.ts";
+import { BAIRRO, CIDADE, ENDERECO, HORARIO, LUGAR, RUA, SEMANA } from "../compartilhado/loja.ts";
 import { useCardapio } from "./cardapio.ts";
 import { Prato } from "./TelaCardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
@@ -86,7 +86,7 @@ export function Inicio() {
         <m.div {...aparece()}>
           <h2 className="friso">Delivery e retirada</h2>
           <p className="mt-5 text-cinza">Entregamos na sua casa, e a taxa é combinada pelo WhatsApp conforme o endereço. Se preferir buscar, estamos aqui:</p>
-          <p className="mt-4 text-lg font-semibold text-balance">{ENDERECO}</p>
+          <p className="mt-4 text-lg font-semibold">{RUA}<br />{BAIRRO}, {CIDADE}</p>
           <table className="mt-7 w-full text-left tabular-nums"><caption className="sr-only">Horário de funcionamento</caption><tbody>{SEMANA.map(([dia, horas]) => <tr key={dia} className="border-b border-linha"><th scope="row" className="py-3 font-normal">{dia}</th><td className={`py-3 text-right ${horas === "Fechado" ? "text-cinza" : "font-semibold"}`}>{horas}</td></tr>)}</tbody></table>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="botao min-h-12! px-6!">Como chegar</a>

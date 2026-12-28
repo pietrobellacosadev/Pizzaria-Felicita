@@ -102,11 +102,13 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
         if (!cria) return setPasso("cadastro");
         await api("/cadastro", { ...d, pedido }).catch((e) => { setPasso("cadastro"); throw e; });
       }
-      // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar.
-      else if (cria) {
-        await api("/eu", d, "PUT");
+      // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar. O código já foi gasto, então um dado recusado avisa, mas não barra a entrada.
+      else if (cria) try {
         const { enderecos } = await api<Eu>("/eu");
         if (!enderecos.some((x) => x.cep === d.cep.replace(/\D/g, "") && x.numero === d.numero.trim() && x.complemento === d.complemento.trim())) await api("/enderecos", d);
+        await api("/eu", d, "PUT");
+      } catch (e) {
+        alert(`Você já tinha conta e entrou, mas os dados novos não foram guardados. ${(e as Error).message}`);
       }
       mostra();
       await recarregar();

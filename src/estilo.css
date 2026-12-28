@@ -42,7 +42,7 @@
   --lg-segment-thumb: var(--color-verde);
   --lg-on: #2f7a4b;
 }
-:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="light"] { color-scheme: light; --lg-destructive: var(--color-vinho); }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-new(root) { animation: tema 0.7s cubic-bezier(0.5, 0, 0.2, 1); }
@@ -82,9 +82,9 @@
   .campo:user-invalid { @apply border-acento; }
   .cartao { @apply rounded-2xl border border-linha bg-cartao p-5; }
   /* No celular o botão do perfil fica por cima do fim da barra: o espaço da direita é dele, e o da esquerda só existe enquanto tudo cabe, para centralizar. */
-  .trilho { scrollbar-width: none; }
+  .trilho { scrollbar-width: thin; scrollbar-color: var(--color-ouro) transparent; }
   @media (width < 48rem) {
-    .trilho { mask-image: linear-gradient(to left, transparent 4rem, black 4.75rem); }
+    .trilho { scrollbar-width: none; mask-image: linear-gradient(to left, transparent 4rem, black 4.75rem); }
     .trilho::before { content: ""; flex: 0 1 3.5rem; }
     .trilho::after { content: ""; flex: 0 0 3.5rem; }
   }

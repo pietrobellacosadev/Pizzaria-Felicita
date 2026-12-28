@@ -88,6 +88,14 @@ test("cadastro só com o código confirmado, uma vez, e depois entra direto", as
   assert.equal((await f("GET", "/eu")).d.nome, "Ana Lima");
 });
 
+test("telefone com o zero do DDD ou o 55 na frente é guardado sem eles", async () => {
+  const f = await cliente(pizzaria(), "ana@x.com");
+  for (const [digitado, guardado] of [["019 99123-4567", "19991234567"], ["01936292378", "1936292378"], ["+55 19 99123-4567", "19991234567"], ["55 99123-4567", "55991234567"]]) {
+    assert.equal((await f("PUT", "/eu", { nome: "Ana", telefone: digitado })).status, 200, digitado);
+    assert.equal((await f("GET", "/eu")).d.telefone, guardado);
+  }
+});
+
 test("e-mail que não sai vira aviso e não gasta o limite; o sétimo código é recusado", async () => {
   const loja = pizzaria(), f = loja.pessoa();
   emailCai = true;

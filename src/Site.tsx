@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
-import { CIDADE, HORARIO, RUA, WHATSAPP } from "../compartilhado/loja.ts";
+import { BAIRRO, CIDADE, HORARIO, RUA, WHATSAPP } from "../compartilhado/loja.ts";
 import { telefone } from "../compartilhado/pedido.ts";
 import { api, type Eu } from "./api.ts";
 import { comoInstalar, instalar, jaInstalado, useConvite } from "./aplicativo.ts";
@@ -116,7 +116,7 @@ const Rodape = () => (
   <footer className="cheio border-t-3 border-ouro bg-verde pb-24 text-base leading-relaxed md:pb-0">
     <div className="mx-auto grid max-w-6xl grid-cols-[1.2fr_1fr] gap-x-6 gap-y-5 px-4 pt-8 pb-4 md:px-8 md:py-10 lg:grid-cols-[1.1fr_1.4fr_1fr_1fr] lg:gap-x-10">
       <img src="/marca/logo-foto.svg" alt="" loading="lazy" width={150} height={66} className="max-lg:col-span-2" />
-      <div><p className="font-semibold text-acento">Endereço</p><p className="text-cinza">{RUA.split(", ").map((parte) => <span key={parte} className="block">{parte}</span>)}{CIDADE}</p></div>
+      <div><p className="font-semibold text-acento">Endereço</p><p className="text-cinza">{[RUA, BAIRRO, CIDADE].map((parte) => <span key={parte} className="block">{parte}</span>)}</p></div>
       <div><p className="font-semibold text-acento">Horário</p><p className="text-cinza">{HORARIO.dias}<br />{HORARIO.horas}</p></div>
       <div className="max-lg:col-span-2"><p className="font-semibold text-acento max-lg:hidden">Pedidos e dúvidas</p><a href={linkZap} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-2 font-semibold whitespace-nowrap tabular-nums max-lg:rounded-full max-lg:border max-lg:border-ouro max-lg:px-5 lg:min-h-8 lg:underline-offset-4 lg:hover:underline"><WhatsApp />{telefone(WHATSAPP)}</a></div>
     </div>

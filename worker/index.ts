@@ -30,7 +30,7 @@ function texto(v: unknown, campo: string, max: number, obrigatorio = false) {
 }
 const inteiro = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 function pessoa(d: Record<string, unknown>) {
-  const fone = texto(d.telefone, "o telefone", 30, true).replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  const fone = texto(d.telefone, "o telefone", 30, true).replace(/\D/g, "").replace(/^(55|0)(?=\d{10,11}$)/, "");
   if (!/^\d{10,11}$/.test(fone)) falha(400, "Informe o telefone com DDD.");
   return [texto(d.nome, "o nome", 80, true), fone];
 }

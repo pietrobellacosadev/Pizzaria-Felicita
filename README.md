@@ -30,10 +30,9 @@ O painel do cardápio fica em `/painel`. No computador, entra com `pizzaria@exem
 
 ## Antes de publicar
 
-1. Completar o número no endereço, em `compartilhado/loja.ts`.
-2. Criar o banco com `npx wrangler d1 create pizzaria-felicita` e pôr o id em `wrangler.jsonc`.
-3. Ter um domínio verificado no Resend, pôr o remetente em `wrangler.jsonc` e a chave com `npx wrangler secret put RESEND_SEGREDO`. O plano grátis manda 100 e-mails por dia, e o site para em 90: antes de divulgar, subir o plano e o limite em `worker/index.ts`.
-4. Pôr o endereço completo do site na imagem de compartilhamento (`og:image`), em `index.html`: `https://DOMINIO/marca/compartilhar.jpg`.
-5. Dizer quem é da pizzaria: `npx wrangler secret put EQUIPE`, com os e-mails separados por vírgula.
-6. `npm run deploy`.
-7. Entrar em `/painel` e trocar o cardápio de exemplo (sabores, preços e fotos) pelo da pizzaria, antes de divulgar.
+1. Criar o banco com `npx wrangler d1 create pizzaria-felicita` e pôr o id em `wrangler.jsonc`.
+2. Ter um domínio verificado no Resend, pôr o remetente em `wrangler.jsonc` e a chave com `npx wrangler secret put RESEND_SEGREDO`. O plano grátis manda 100 e-mails por dia, e o site para em 90: antes de divulgar, subir o plano e o limite em `worker/index.ts`.
+3. Pôr o endereço completo do site na imagem de compartilhamento (`og:image`), em `index.html`: `https://DOMINIO/marca/compartilhar.jpg`.
+4. Dizer quem é da pizzaria: `npx wrangler secret put EQUIPE`, com os e-mails separados por vírgula.
+5. `npm run deploy`.
+6. Entrar em `/painel` e trocar o cardápio de exemplo (sabores, preços e fotos) pelo da pizzaria, antes de divulgar.

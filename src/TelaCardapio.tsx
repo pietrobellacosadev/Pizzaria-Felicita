@@ -19,7 +19,7 @@ export function Cardapio() {
       {secoes && secoes.length > 1 && <Filtro nomes={secoes.map((s) => s.nome)} />}
       <div className="mx-auto max-w-6xl px-4 md:px-8">
         {secoes?.map((s, i) => (
-          <section key={s.id} id={`secao-${i}`} aria-label={s.nome} className="scroll-mt-14 pt-10 md:scroll-mt-26 md:pt-16">
+          <section key={s.id} id={`secao-${i}`} aria-label={s.nome} tabIndex={-1} className="scroll-mt-14 pt-10 outline-none md:scroll-mt-26 md:pt-16">
             <h2 className="flex items-center gap-5 text-center before:h-px before:flex-1 before:bg-[#c9a24e]/60 after:h-px after:flex-1 after:bg-[#c9a24e]/60 sm:gap-8"><span className="min-w-0 wrap-anywhere">{s.nome}</span></h2>
             {/* flex, e não grid: a última fileira incompleta fica no meio. */}
             <ul className="mt-3 flex flex-col sm:mt-9 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-6">{s.itens.map((i) => <Prato key={i.id} item={i} emLinha />)}</ul>
@@ -32,17 +32,25 @@ export function Cardapio() {
 
 const secao = (i: number) => document.getElementById(`secao-${i}`)!;
 
+const rolagem = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
 /** Fica preso no alto e marca a seção que está na tela. */
 function Filtro({ nomes }: { nomes: string[] }) {
   const [atual, setAtual] = useState(0);
-  const tocada = useRef(-1);
+  const tocada = useRef({ i: -1, falta: 0 }); // `falta`: o mais perto que a página já chegou dela
   const trilho = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const ve = () => {
       const topos = nomes.map((_, i) => secao(i).getBoundingClientRect().top);
+      // A seção tocada vale enquanto a página vai até ela ou está parada nela. Se a pessoa se afasta, vale a que está na tela.
+      const t = tocada.current, falta = t.i < 0 ? NaN : Math.abs(topos[t.i] - parseFloat(getComputedStyle(secao(t.i)).scrollMarginTop));
+      if (falta <= t.falta + 8) {
+        t.falta = Math.min(t.falta, falta);
+        return setAtual(t.i);
+      }
+      t.i = -1;
       const fim = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-      // No fim da página as últimas seções não chegam ao alto: vale a que foi tocada ou, sem toque, a última.
-      setAtual(Math.max(0, fim ? (topos[tocada.current] >= 0 ? tocada.current : topos.length - 1) : topos.findLastIndex((y) => y < innerHeight * 0.35)));
+      setAtual(Math.max(0, fim ? topos.length - 1 : topos.findLastIndex((y) => y < innerHeight * 0.35)));
     };
     ve();
     addEventListener("scroll", ve, { passive: true });
@@ -50,11 +58,13 @@ function Filtro({ nomes }: { nomes: string[] }) {
   }, [nomes.length]);
   useEffect(() => {
     const t = trilho.current!, a = t.children[atual] as HTMLElement;
-    t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
+    t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: rolagem() });
   }, [atual]);
   const vai = (i: number) => {
-    tocada.current = i;
-    secao(i).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    tocada.current = { i, falta: Infinity };
+    setAtual(i); // já no fim da página nada rola
+    secao(i).focus({ preventScroll: true }); // quem usa teclado continua a partir da seção
+    secao(i).scrollIntoView({ behavior: rolagem() });
   };
   return (
     <nav aria-label="Seções do cardápio" className="sticky top-0 z-20 mt-6 border-b border-ouro/70 bg-papel pt-[env(safe-area-inset-top)] md:top-18 md:mt-8">
@@ -71,7 +81,7 @@ export const Prato = ({ item, emLinha }: { item: Item; emLinha?: boolean }) => (
     <span className={`relative block aspect-4/3 overflow-hidden ${emLinha ? "max-sm:aspect-square max-sm:w-29 max-sm:shrink-0 max-sm:self-start max-sm:rounded-xl" : ""}`}><Foto src={item.foto} className="transition-transform duration-700 ease-out group-hover:scale-105" />{item.esgotado && <span className="absolute inset-x-0 bottom-0 bg-noite/85 py-1 text-center text-base font-semibold text-white">Esgotado</span>}</span>
     <div className={`flex flex-1 flex-col ${emLinha ? "sm:p-5" : "p-5"}`}>
       {/* O link cobre o cartão inteiro, e o nome dele é só o do item. */}
-      <h3><Link to={{ search: `?item=${item.id}` }} state={{ daqui: true }} preventScrollReset className="after:absolute after:inset-0 after:rounded-2xl">{item.nome}</Link></h3>
+      <h3><Link to={{ search: `?item=${item.id}` }} state={{ daqui: true }} preventScrollReset className="scroll-my-28 md:scroll-mt-40 after:absolute after:inset-0 after:rounded-2xl">{item.nome}</Link></h3>
       <p className="mt-1 text-base leading-snug text-cinza">{item.descricao}</p>
       <p className="mt-auto flex items-center justify-between gap-3 pt-4 max-sm:pt-2"><span className="text-lg font-semibold text-confirma tabular-nums">{reais(item.preco)}</span><span aria-hidden className="grid size-10 place-items-center rounded-full border border-acento text-acento transition-colors group-hover:border-vinho group-hover:bg-vinho group-hover:text-white"><Icone nome="mais" /></span></p>
     </div>

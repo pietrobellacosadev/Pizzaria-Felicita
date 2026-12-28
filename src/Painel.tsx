@@ -25,15 +25,15 @@ export default function Painel() {
 }
 
 function Editor() {
-  const { secoes } = useCardapio();
-  const { ocupado, erro, executar } = useAcao();
+  const { secoes, erro: desatualizado } = useCardapio();
+  const { ocupado, erro, setErro, executar } = useAcao();
   const [ficha, setFicha] = useState<Ficha>();
   const [aberta, setAberta] = useState(false); // a ficha continua na folha enquanto ela desce
   const [apagar, setApagar] = useState<Apagar>();
   const [confirma, setConfirma] = useState(false);
   if (!secoes) return <EsperaCardapio />;
 
-  const abre = (f: Ficha) => (setFicha(f), setAberta(true));
+  const abre = (f: Ficha) => (setErro(""), setFicha(f), setAberta(true));
   const pede = (a: Apagar) => (setApagar(a), setConfirma(true));
   const grava = (rota: string, corpo: unknown, metodo = "PUT") => executar(async () => { await api(`/painel/${rota}`, corpo, metodo).finally(atualizaCardapio); });
   /** Subir, descer, editar e apagar valem igual para seções e itens. */
@@ -49,7 +49,7 @@ function Editor() {
   return (
     <>
       <p className="max-w-prose text-cinza">O que você muda aqui aparece na hora para os clientes. Os três primeiros itens da primeira seção são os destaques da página inicial.</p>
-      {erro && <div className="fixed inset-x-4 top-20 z-40 mx-auto max-w-md"><Erro>{erro}</Erro></div>}
+      {(erro || desatualizado) && <div className="fixed inset-x-4 top-20 z-40 mx-auto max-w-md"><Erro>{erro || <>Esta lista não atualizou. <button type="button" className="underline underline-offset-4" onClick={atualizaCardapio}>Tentar de novo</button></>}</Erro></div>}
       {secoes.map((s, n) => (
         <section key={s.id} aria-label={s.nome} className="mt-10 max-w-4xl">
           <div className="flex items-center justify-between gap-4 border-b border-linha pb-3">
@@ -63,17 +63,18 @@ function Editor() {
                   <span className={`size-16 shrink-0 overflow-hidden rounded-xl ${i.esgotado ? "opacity-45 grayscale" : ""}`}><Foto key={i.foto} src={i.foto} /></span>
                   <span className="min-w-0"><span className="block leading-snug font-semibold wrap-anywhere">{i.nome}</span><span className="tabular-nums text-cinza">{reais(i.preco)}{i.esgotado && ", esgotado"}</span></span>
                 </button>
-                <Switch checked={!i.esgotado} disabled={ocupado} aria-label={`${i.nome} à venda`} onCheckedChange={(v) => grava(`itens/${i.id}/esgotado`, { esgotado: !v })} />
+                <Switch checked={!i.esgotado} aria-label={`${i.nome} à venda`} onCheckedChange={(v) => grava(`itens/${i.id}/esgotado`, { esgotado: !v })} />
                 <Menu className="opcoes" align="end" aria-label={`Opções de ${i.nome}`} items={opcoes("itens", s.itens, m, () => abre({ tipo: "item", secao: s, item: i }), () => pede({ rota: `itens/${i.id}`, nome: i.nome, aviso: "Não dá para desfazer. Se for só por hoje, desligue a chave para marcar como esgotado." }))} />
               </li>
             ))}
           </ul>
-          <button type="button" className="texto mt-2 gap-2 text-acento" onClick={() => abre({ tipo: "item", secao: s })}><Icone nome="mais" />Adicionar item em {s.nome}</button>
+          <button type="button" className="texto mt-2 gap-2 text-left text-acento" onClick={() => abre({ tipo: "item", secao: s })}><Icone nome="mais" className="size-5 shrink-0" />Adicionar item em {s.nome}</button>
         </section>
       ))}
       <button type="button" className="borda mt-12" onClick={() => abre({ tipo: "secao" })}><Icone nome="mais" />Nova seção</button>
 
-      <Sheet open={aberta} onOpenChange={setAberta} closeButton={false} aria-label={ficha?.tipo === "item" ? "Item" : "Seção"}>
+      {/* Um toque fora não pode jogar fora o que foi digitado: fecha só no Voltar. */}
+      <Sheet open={aberta} onOpenChange={setAberta} dismissible={false} closeButton={false} aria-label={ficha?.tipo === "item" ? "Item" : "Seção"}>
         {ficha?.tipo === "secao" && <FormSecao key={`${ficha.secao?.id} ${aberta}`} secao={ficha.secao} aoFechar={() => setAberta(false)} />}
         {ficha?.tipo === "item" && <FormItem key={`${ficha.item?.id} ${ficha.secao.id} ${aberta}`} secoes={secoes} secao={ficha.secao} item={ficha.item} aoFechar={() => setAberta(false)} />}
       </Sheet>
