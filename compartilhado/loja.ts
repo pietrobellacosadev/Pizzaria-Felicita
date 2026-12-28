@@ -1,6 +1,7 @@
 export const WHATSAPP = "1936292378";
 // FALTA o número, porque veio só o CEP. Com ele, pôr aqui e em LUGAR: "Rua Fortunato Lira, 000, Santa Bárbara d'Oeste, SP".
-export const ENDERECO = "Rua Fortunato Lira, Jardim Santa Luzia, Santa Bárbara d'Oeste";
+export const RUA = "Rua Fortunato Lira, Jardim Santa Luzia", CIDADE = "Santa Bárbara d'Oeste";
+export const ENDERECO = `${RUA}, ${CIDADE}`;
 /** O que o Google Maps procura. O CEP sozinho marca o trecho certo da rua. */
 export const LUGAR = "13450-351";
 /** Dias em que abre (0 é domingo) e o horário, na hora de Brasília. */

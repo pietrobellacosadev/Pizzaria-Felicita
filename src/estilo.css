@@ -65,6 +65,7 @@
 nav[data-theme] .lg-tab-bar { --lg-field-glass: rgb(250 248 244 / 0.84); --lg-tab-selected: var(--color-vinho); --lg-tab-width: min(88px, calc((100vw - 32px) / 4)); }
 nav[data-theme="dark"] .lg-tab-bar.lg-tab-bar { --lg-field-glass: rgb(28 18 13 / 0.58); --lg-tab-selected: var(--color-ouro); --lg-muted: rgb(255 255 255 / 0.9); }
 /* Onde há leitura é papel: o vidro quase opaco não deixa o que está atrás sujar o texto. */
+.lg-glass.carrinho.carrinho { background-color: rgb(133 14 28 / 0.92); box-shadow: 0 10px 28px rgb(36 22 17 / 0.32); }
 .lg-glass.topo.topo { --lg-glass: rgb(250 248 244 / 0.86); }
 dialog .lg-sheet-panel.lg-glass { --lg-glass: rgb(250 248 244 / 0.95); }
 /* Com o teclado do celular aberto, o menu subiria para cima do campo que está sendo preenchido. */
