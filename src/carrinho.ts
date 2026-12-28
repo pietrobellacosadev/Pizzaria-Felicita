@@ -27,6 +27,8 @@ function muda(novas: Linha[]) {
   avisa();
 }
 export const esvazia = () => muda([]);
+/** Esquece o que esgotou ou saiu do cardápio. */
+export const soEstas = (ficam: { linha: Linha }[]) => muda(ficam.map((l) => l.linha));
 export function adiciona(id: number, qtd: number, obs: string) {
   const i = linhas.findIndex((l) => l.id === id && l.obs === obs);
   muda(i < 0 ? [...linhas, { id, qtd, obs }] : linhas.with(i, { ...linhas[i], qtd: Math.min(LIMITE, linhas[i].qtd + qtd) }));

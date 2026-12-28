@@ -97,7 +97,7 @@ app.post("/api/entrar", async (c) => {
   const d = await corpo(c), db = c.env.DB, pedido = String(d.pedido ?? "");
   const linha = await db.prepare("UPDATE codigos SET tentativas = tentativas + 1 WHERE pedido = ? AND tentativas < 5 AND criado_em > ? RETURNING email, hash")
     .bind(pedido, Date.now() - 600_000).first<{ email: string; hash: string }>();
-  if (!linha || linha.hash !== (await hash(pedido + String(d.codigo ?? "")))) falha(401, "Código incorreto ou vencido.");
+  if (!linha || linha.hash !== (await hash(pedido + String(d.codigo ?? "")))) falha(400, "Código incorreto ou vencido.");
   const cliente = await db.prepare("SELECT id FROM clientes WHERE email = ?").bind(linha.email).first<number>("id");
   await db.prepare("UPDATE codigos SET tentativas = 5, validado_em = ? WHERE pedido = ?").bind(cliente ? null : Date.now(), pedido).run();
   if (cliente) await abreSessao(c, cliente);
@@ -135,9 +135,9 @@ app.get("/api/cardapio", async (c) => {
   return c.json(secoes.results.map((s): Secao => ({ ...s, itens: itens.results.filter((i) => i.secao_id === s.id).map(({ secao_id, ...i }): Item => ({ ...i, esgotado: !!i.esgotado })) })));
 });
 app.get("/api/fotos/:id", async (c) => {
-  const dados = await c.env.DB.prepare("SELECT dados FROM fotos WHERE id = ?").bind(c.req.param("id")).first<ArrayLike<number>>("dados");
+  const dados = await c.env.DB.prepare("SELECT dados FROM fotos WHERE id = ?").bind(c.req.param("id")).first<string>("dados");
   if (!dados) falha(404, "Essa foto não existe mais.");
-  return c.body(new Uint8Array(dados), 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" }); // foto nova ganha endereço novo
+  return c.body(Buffer.from(dados, "base64"), 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" }); // foto nova ganha endereço novo
 });
 
 // ---------- Painel ----------
@@ -148,7 +148,7 @@ app.use("/api/painel/*", async (c, next) => {
   if (!email || !daEquipe(c, email)) falha(403, "Esta parte é só da pizzaria.");
   await next();
 });
-const SUMIU = "Isso não existe mais. Recarregue a página.";
+const SUMIU = "Isso não existe mais no cardápio.";
 
 app.post("/api/painel/secoes", async (c) =>
   c.json(await c.env.DB.prepare("INSERT INTO secoes (nome, ordem) SELECT ?, coalesce(max(ordem), 0) + 1 FROM secoes RETURNING id").bind(texto((await corpo(c)).nome, "o nome da seção", 40, true)).first(), 201));
@@ -160,15 +160,20 @@ app.put("/api/painel/secoes/:id{[0-9]+}", async (c) => {
 async function item(c: Context<App>) {
   const d = await corpo(c), foto = String(d.foto ?? "");
   if (foto && !/^(\/api\/fotos\/[0-9a-f-]{36}|https:\/\/images\.unsplash\.com\/\S+)$/.test(foto)) falha(400, "Escolha a foto de novo.");
-  if (!(await c.env.DB.prepare("SELECT id FROM secoes WHERE id = ?").bind(inteiro(d.secao_id, 1, 2 ** 53) ? d.secao_id : 0).first())) falha(404, "Essa seção não existe mais. Recarregue a página.");
-  return [d.secao_id as number, texto(d.nome, "o nome do item", 80, true), texto(d.descricao, "a descrição", 300), inteiro(d.preco, 1, 1_000_000) ? d.preco : falha(400, "Confira o preço."), foto, d.esgotado ? 1 : 0] as const;
+  if (!(await c.env.DB.prepare("SELECT id FROM secoes WHERE id = ?").bind(inteiro(d.secao_id, 1, 2 ** 53) ? d.secao_id : 0).first())) falha(404, "Essa seção não existe mais. Escolha outra.");
+  return [d.secao_id as number, texto(d.nome, "o nome do item", 80, true), texto(d.descricao, "a descrição", 300), inteiro(d.preco, 1, 1_000_000) ? d.preco : falha(400, "Confira o preço."), foto] as const;
 }
 app.post("/api/painel/itens", async (c) =>
-  c.json(await c.env.DB.prepare("INSERT INTO itens (secao_id, nome, descricao, preco, foto, esgotado, ordem) SELECT ?1, ?2, ?3, ?4, ?5, ?6, coalesce(max(ordem), 0) + 1 FROM itens WHERE secao_id = ?1 RETURNING id").bind(...(await item(c))).first(), 201));
+  c.json(await c.env.DB.prepare("INSERT INTO itens (secao_id, nome, descricao, preco, foto, ordem) SELECT ?1, ?2, ?3, ?4, ?5, coalesce(max(ordem), 0) + 1 FROM itens WHERE secao_id = ?1 RETURNING id").bind(...(await item(c))).first(), 201));
 app.put("/api/painel/itens/:id{[0-9]+}", async (c) => {
   // Quem muda de seção vai para o fim dela.
-  const r = await c.env.DB.prepare(`UPDATE itens SET secao_id = ?1, nome = ?2, descricao = ?3, preco = ?4, foto = ?5, esgotado = ?6,
-    ordem = CASE WHEN secao_id = ?1 THEN ordem ELSE (SELECT coalesce(max(o.ordem), 0) + 1 FROM itens o WHERE o.secao_id = ?1) END WHERE id = ?7`).bind(...(await item(c)), Number(c.req.param("id"))).run();
+  const r = await c.env.DB.prepare(`UPDATE itens SET secao_id = ?1, nome = ?2, descricao = ?3, preco = ?4, foto = ?5,
+    ordem = CASE WHEN secao_id = ?1 THEN ordem ELSE (SELECT coalesce(max(o.ordem), 0) + 1 FROM itens o WHERE o.secao_id = ?1) END WHERE id = ?6`).bind(...(await item(c)), Number(c.req.param("id"))).run();
+  return r.meta.changes ? c.json({ ok: true }) : falha(404, SUMIU);
+});
+/** Separado do resto: a chave de uma tela aberta há tempos não pode devolver o preço antigo. */
+app.put("/api/painel/itens/:id{[0-9]+}/esgotado", async (c) => {
+  const r = await c.env.DB.prepare("UPDATE itens SET esgotado = ? WHERE id = ?").bind((await corpo(c)).esgotado ? 1 : 0, c.req.param("id")).run();
   return r.meta.changes ? c.json({ ok: true }) : falha(404, SUMIU);
 });
 app.delete("/api/painel/:tabela{secoes|itens}/:id{[0-9]+}", async (c) => {
@@ -190,7 +195,7 @@ app.post("/api/painel/fotos", async (c) => {
   await c.env.DB.batch([
     // Fotos trocadas, de itens apagados ou enviadas sem salvar o item. O dia de folga protege quem está com o formulário aberto.
     c.env.DB.prepare("DELETE FROM fotos WHERE criado_em < ? AND NOT EXISTS (SELECT 1 FROM itens WHERE foto = '/api/fotos/' || fotos.id)").bind(Date.now() - 86_400_000),
-    c.env.DB.prepare("INSERT INTO fotos VALUES (?, ?, ?)").bind(id, dados, Date.now()),
+    c.env.DB.prepare("INSERT INTO fotos VALUES (?, ?, ?)").bind(id, Buffer.from(dados).toString("base64"), Date.now()),
   ]);
   return c.json({ foto: `/api/fotos/${id}` }, 201);
 });

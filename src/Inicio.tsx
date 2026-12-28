@@ -7,7 +7,7 @@ import { ENDERECO, HORARIO, LUGAR, SEMANA } from "../compartilhado/loja.ts";
 import { useCardapio } from "./cardapio.ts";
 import { Prato } from "./TelaCardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
-import { BotaoVidro, Foto, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
+import { EsperaCardapio, BotaoVidro, Foto, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
 
 const CAPA = "1762922425256-621f056e1ebb";
 type NomeDoIcone = ComponentProps<typeof Icone>["nome"];
@@ -69,7 +69,8 @@ export function Inicio() {
       {destaques?.length !== 0 && (
       <section className="mx-auto max-w-6xl px-4 py-20 md:px-8 md:py-28">
         <div className="text-center"><h2 className="friso">Destaques do cardápio</h2><p className="mt-3 text-cinza">Alguns sabores para começar</p></div>
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:last-child]:hidden">{destaques?.map((i) => <Prato key={i.id} item={i} />)}</ul>
+        {!destaques && <div className="mt-10 grid justify-items-center"><EsperaCardapio /></div>}
+        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:nth-child(3)]:hidden">{destaques?.map((i) => <Prato key={i.id} item={i} />)}</ul>
         <div className="mt-10 text-center"><Link to="/cardapio" className="borda">Ver cardápio completo</Link></div>
       </section>
       )}

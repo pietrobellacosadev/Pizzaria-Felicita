@@ -64,11 +64,11 @@ test("código errado não entra, acaba em 5 tentativas e vence em 10 minutos", a
   const f = pizzaria().pessoa();
   let { pedido } = (await f("POST", "/codigo", { email: "ana@x.com" })).d;
   const errado = codigo === "000000" ? "111111" : "000000";
-  for (let i = 0; i < 5; i++) assert.equal((await f("POST", "/entrar", { pedido, codigo: errado })).status, 401);
-  assert.equal((await f("POST", "/entrar", { pedido, codigo })).status, 401);
+  for (let i = 0; i < 5; i++) assert.equal((await f("POST", "/entrar", { pedido, codigo: errado })).status, 400);
+  assert.equal((await f("POST", "/entrar", { pedido, codigo })).status, 400);
   ({ pedido } = (await f("POST", "/codigo", { email: "ana@x.com" })).d);
   mock.timers.setTime(SABADO + 601_000);
-  assert.equal((await f("POST", "/entrar", { pedido, codigo })).status, 401);
+  assert.equal((await f("POST", "/entrar", { pedido, codigo })).status, 400);
 });
 
 test("cadastro só com o código confirmado, uma vez, e depois entra direto", async () => {
@@ -115,7 +115,7 @@ test("só a equipe mexe no cardápio", async () => {
   const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com");
   const antes = (await ana("GET", "/cardapio")).d;
   const NOVO = { secao_id: 1, nome: "X", descricao: "", preco: 100, foto: "" };
-  for (const [metodo, rota, corpo] of [["POST", "secoes", { nome: "X" }], ["PUT", "secoes/1", { nome: "X" }], ["DELETE", "secoes/1"], ["PUT", "secoes/ordem", { ids: [2, 1] }], ["POST", "itens", NOVO], ["PUT", "itens/1", NOVO], ["DELETE", "itens/1"], ["POST", "fotos", new Uint8Array([255, 216, 255])]] as const) {
+  for (const [metodo, rota, corpo] of [["POST", "secoes", { nome: "X" }], ["PUT", "secoes/1", { nome: "X" }], ["DELETE", "secoes/1"], ["PUT", "secoes/ordem", { ids: [2, 1] }], ["POST", "itens", NOVO], ["PUT", "itens/1", NOVO], ["PUT", "itens/1/esgotado", { esgotado: true }], ["DELETE", "itens/1"], ["POST", "fotos", new Uint8Array([255, 216, 255])]] as const) {
     assert.equal((await ana(metodo, `/painel/${rota}`, corpo)).status, 403, rota);
     assert.equal((await loja.pessoa()(metodo, `/painel/${rota}`, corpo)).status, 401, rota);
   }
@@ -154,9 +154,12 @@ test("item esgotado, apagado ou com preço novo não entra no pedido pelo valor 
   const muda = (d: object) => dona("PUT", `/painel/itens/${PIZZA.id}`, { secao_id: 1, nome: PIZZA.nome, descricao: "", preco: PIZZA.preco, foto: "", ...d });
   await muda({ preco: PIZZA.preco + 100 });
   assert.match((await ana("POST", "/pedidos", compra())).d.erro, /preços mudaram/);
-  await muda({ esgotado: true });
+  const chave = (esgotado: boolean) => dona("PUT", `/painel/itens/${PIZZA.id}/esgotado`, { esgotado });
+  await chave(true);
   assert.match((await ana("POST", "/pedidos", compra())).d.erro, /esgotou/);
-  await muda({});
+  await muda({}); // mudar o preço não põe o esgotado de volta à venda, nem a chave mexe no preço
+  assert.equal((await ana("POST", "/pedidos", compra())).status, 409);
+  await chave(false);
   assert.equal((await ana("POST", "/pedidos", compra())).status, 201);
   await dona("DELETE", `/painel/itens/${PIZZA.id}`);
   assert.equal((await ana("POST", "/pedidos", compra())).status, 409);

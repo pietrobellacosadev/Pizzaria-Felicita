@@ -17,7 +17,7 @@ CREATE TABLE itens (
 CREATE INDEX itens_secao ON itens (secao_id);
 CREATE TABLE fotos (
   id TEXT PRIMARY KEY,
-  dados BLOB NOT NULL, -- JPEG já reduzido pelo navegador
+  dados TEXT NOT NULL, -- JPEG já reduzido pelo navegador, em base64: o D1 passa BLOB como lista de números, bem mais lento
   criado_em INTEGER NOT NULL
 );
 -- EXEMPLO: sabores, preços e fotos (Unsplash, uso comercial livre) para o site não nascer vazio. A pizzaria troca pelo painel.

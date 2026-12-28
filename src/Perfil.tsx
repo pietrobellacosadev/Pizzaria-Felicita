@@ -1,7 +1,7 @@
 import { SegmentedControl } from "glisse";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useState, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import { foto } from "../compartilhado/cardapio.ts";
 import { WHATSAPP } from "../compartilhado/loja.ts";
@@ -83,15 +83,31 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
         if (!cria) return setPasso("cadastro");
         await api("/cadastro", { ...d, pedido }).catch((e) => { setPasso("cadastro"); throw e; });
       }
+      // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar.
+      else if (cria) {
+        await api("/eu", d, "PUT");
+        const { enderecos } = await api<Eu>("/eu");
+        if (!enderecos.some((x) => x.cep === d.cep.replace(/\D/g, "") && x.numero === d.numero.trim() && x.complemento === d.complemento.trim())) await api("/enderecos", d);
+      }
+      mostra();
       await recarregar();
     });
+  };
+  // Um formulário comprido dá lugar a outro curto: sem isto a tela ficaria parada no rodapé.
+  const caixa = useRef<HTMLDivElement>(null);
+  const mostra = () => caixa.current!.getBoundingClientRect().top < 0 && caixa.current!.scrollIntoView();
+  useLayoutEffect(() => void mostra(), [passo]);
+  const troca = (v: string) => {
+    setDados({ ...dados, ...(Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>) });
+    setErro("");
+    setModo(v);
   };
   const volta = () => (setErro(""), setPasso("dados"));
   const titulo = passo === "codigo" ? "Confira seu e-mail" : passo === "cadastro" ? "Falta só o cadastro" : cria ? "Crie sua conta" : "Entre na sua conta";
   const ficha = <><CamposDaPessoa eu={dados} /><h3 className="mt-2">Endereço de entrega</h3><CamposDoEndereco e={dados} /></>;
   return (
-    <div className="@container grid w-full max-w-lg gap-6">
-      {passo === "dados" && <SegmentedControl aria-label="Entrar ou criar conta" className="escolha" value={modo} onValueChange={(v) => (setErro(""), setModo(v))} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} />}
+    <div ref={caixa} className="@container grid w-full max-w-lg scroll-mt-24 gap-6">
+      {passo === "dados" && <SegmentedControl aria-label="Entrar ou criar conta" className="escolha" value={modo} onValueChange={troca} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} />}
       <AnimatePresence mode="wait" initial={false}>
         <m.form key={passo + modo} onSubmit={enviar} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }} className="grid gap-5">
           <div>
@@ -100,7 +116,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
               : passo === "cadastro" ? <>Ainda não há conta com <strong className="wrap-anywhere">{dados.email}</strong>. Complete os dados para criar.</>
               : cria ? "É uma vez só, sem senha para decorar. Usamos esses dados apenas para o seu pedido." : frase}</p>
           </div>
-          {passo === "dados" && <Campo nome="E-mail" name="email" type="email" required autoComplete="email" maxLength={200} value={dados.email ?? ""} onChange={(e) => setDados({ ...dados, email: e.target.value })} />}
+          {passo === "dados" && <Campo nome="E-mail" name="email" type="email" required autoComplete="email" maxLength={200} defaultValue={dados.email} />}
           {passo === "codigo" && (
             <>
               {import.meta.env.DEV && <p className="cartao">Neste computador o e-mail não é enviado. Código: <strong>{envio.codigo}</strong></p>}

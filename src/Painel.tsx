@@ -35,7 +35,7 @@ function Editor() {
 
   const abre = (f: Ficha) => (setFicha(f), setAberta(true));
   const pede = (a: Apagar) => (setApagar(a), setConfirma(true));
-  const grava = (rota: string, corpo: unknown, metodo = "PUT") => executar(async () => { await api(`/painel/${rota}`, corpo, metodo); await atualizaCardapio(); });
+  const grava = (rota: string, corpo: unknown, metodo = "PUT") => executar(async () => { await api(`/painel/${rota}`, corpo, metodo).finally(atualizaCardapio); });
   /** Subir, descer, editar e apagar valem igual para seções e itens. */
   const opcoes = (tabela: "secoes" | "itens", lista: { id: number }[], n: number, editar: () => void, apaga: () => void) => {
     const troca = (com: number) => grava(`${tabela}/ordem`, { ids: lista.with(n, lista[com]).with(com, lista[n]).map((x) => x.id) });
@@ -63,7 +63,7 @@ function Editor() {
                   <span className={`size-16 shrink-0 overflow-hidden rounded-xl ${i.esgotado ? "opacity-45 grayscale" : ""}`}><Foto key={i.foto} src={i.foto} /></span>
                   <span className="min-w-0"><span className="block leading-snug font-semibold wrap-anywhere">{i.nome}</span><span className="tabular-nums text-cinza">{reais(i.preco)}{i.esgotado && ", esgotado"}</span></span>
                 </button>
-                <Switch checked={!i.esgotado} disabled={ocupado} aria-label={`${i.nome} à venda`} onCheckedChange={(v) => grava(`itens/${i.id}`, { ...i, secao_id: s.id, esgotado: !v })} />
+                <Switch checked={!i.esgotado} disabled={ocupado} aria-label={`${i.nome} à venda`} onCheckedChange={(v) => grava(`itens/${i.id}/esgotado`, { esgotado: !v })} />
                 <Menu className="opcoes" align="end" aria-label={`Opções de ${i.nome}`} items={opcoes("itens", s.itens, m, () => abre({ tipo: "item", secao: s, item: i }), () => pede({ rota: `itens/${i.id}`, nome: i.nome, aviso: "Não dá para desfazer. Se for só por hoje, desligue a chave para marcar como esgotado." }))} />
               </li>
             ))}
@@ -118,7 +118,7 @@ function FormItem({ secoes, secao, item, aoFechar }: { secoes: Secao[]; secao: S
     executar(async () => {
       const preco = centavos(String(d.get("preco")));
       if (!preco) throw new Error("Preço: digite um valor como 52,00.");
-      await api(`/painel/itens${item ? `/${item.id}` : ""}`, { nome: d.get("nome"), descricao: d.get("descricao"), preco, foto, secao_id: Number(d.get("secao")), esgotado: item?.esgotado ?? false }, item ? "PUT" : "POST");
+      await api(`/painel/itens${item ? `/${item.id}` : ""}`, { nome: d.get("nome"), descricao: d.get("descricao"), preco, foto, secao_id: Number(d.get("secao")) }, item ? "PUT" : "POST");
       await atualizaCardapio();
       aoFechar();
     });

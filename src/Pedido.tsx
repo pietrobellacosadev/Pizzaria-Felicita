@@ -5,7 +5,7 @@ import { ENDERECO, LUGAR, WHATSAPP } from "../compartilhado/loja.ts";
 import { mensagem, type Pagamento, PAGAMENTOS, type Pedido as TipoPedido, reais, telefone } from "../compartilhado/pedido.ts";
 import { api, centavos, type Eu, useAcao, zap } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
-import { esvazia, LIMITE, mudaQtd, useCarrinho } from "./carrinho.ts";
+import { esvazia, LIMITE, soEstas, mudaQtd, useCarrinho } from "./carrinho.ts";
 import { Entrar, FormEndereco, linhaDoEndereco } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
 import { Campo, Erro, EsperaCardapio, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
@@ -18,7 +18,7 @@ export function Pedido() {
     <>
       <Topo titulo="Seu pedido" />
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-36 md:px-8 md:pt-12">
-      {sumiram > 0 && <p role="status" className="cartao mb-8">{sumiram === 1 ? "Um item do seu pedido esgotou ou saiu do cardápio, e foi tirado do total." : `${sumiram} itens do seu pedido esgotaram ou saíram do cardápio, e foram tirados do total.`}</p>}
+      {sumiram > 0 && <div role="status" className="cartao mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2"><p>{sumiram === 1 ? "Um item do seu pedido esgotou ou saiu do cardápio, e foi tirado do total." : `${sumiram} itens do seu pedido esgotaram ou saíram do cardápio, e foram tirados do total.`}</p><button type="button" className="texto" onClick={() => soEstas(linhas)}>Entendi</button></div>}
       {!secoes ? <EsperaCardapio /> : !linhas.length ? <div className="grid justify-items-start gap-6"><p>Ainda não tem nada aqui. Escolha uma pizza para começar.</p><Link to="/cardapio" className="botao">Ver cardápio</Link></div> : (
         <div className="grid items-start gap-x-20 gap-y-12 lg:grid-cols-2">
           <section aria-label="Itens" className="lg:sticky lg:top-28">

@@ -81,6 +81,13 @@
   .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-cartao px-3.5 text-base; }
   .campo:user-invalid { @apply border-acento; }
   .cartao { @apply rounded-2xl border border-linha bg-cartao p-5; }
+  /* No celular o botão do perfil fica por cima do fim da barra: o espaço da direita é dele, e o da esquerda só existe enquanto tudo cabe, para centralizar. */
+  .trilho { scrollbar-width: none; }
+  @media (width < 48rem) {
+    .trilho { mask-image: linear-gradient(to left, transparent 4rem, black 4.75rem); }
+    .trilho::before { content: ""; flex: 0 1 3.5rem; }
+    .trilho::after { content: ""; flex: 0 0 3.5rem; }
+  }
   /* Texto sobre foto: a sombra segura a leitura onde a foto clareia. */
   .sobre-foto { text-shadow: 0 1px 14px rgb(0 0 0 / 0.55); }
 }
