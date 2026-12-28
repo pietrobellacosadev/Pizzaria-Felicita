@@ -13,7 +13,7 @@ import { trocaTema, useEscuro } from "./tema.ts";
 import { Icone, linkZap, WhatsApp } from "./ui.tsx";
 
 const Aba = ({ href, ...resto }: ComponentProps<"a">) => <Link to={href!} {...resto} />;
-const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil" };
+const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil", "/painel": "Painel" };
 const LINKS = [["/", "Início"], ["/cardapio", "Cardápio"], ["/#onde", "Delivery e retirada"]];
 
 /** `eu`: indefinido enquanto carrega, nulo sem conta aberta. */
@@ -56,7 +56,7 @@ export function Site() {
   ];
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
-      {/* No celular quem navega são as abas de baixo: em cima, a logo sai da tela ao rolar e só o perfil acompanha. */}
+      {/* No celular quem navega são as abas de baixo: em cima, a logo sai da tela ao rolar e só o perfil acompanha (menos no painel, onde cobriria os botões). */}
       <header className={`inset-x-0 top-0 z-30 transition-colors duration-300 max-md:absolute md:fixed ${topoNaFoto ? "text-white [--color-acento:var(--color-ouro)]" : ""}`}>
         <div aria-hidden className={`absolute inset-0 -z-10 border-b border-ouro/70 transition-opacity duration-300 max-md:hidden ${topoNaFoto ? "opacity-0" : ""}`}><Glass className="topo size-full" style={{ borderRadius: 0 }} /></div>
         <div className="mx-auto flex h-20 max-w-6xl items-center gap-10 px-4 max-md:justify-center md:h-18 md:px-8">
@@ -64,7 +64,7 @@ export function Site() {
           <nav aria-label="Principal" className="flex flex-1 gap-8 text-base font-medium max-md:hidden">
             {LINKS.map(([para, nome]) => <Link key={para} to={para} aria-current={para === pathname && !hash ? "page" : undefined} className={`py-2 underline-offset-8 hover:underline ${topoNaFoto ? "" : "aria-[current]:text-acento"} aria-[current]:font-semibold`}>{nome}</Link>)}
           </nav>
-          <div data-theme={topoNaFoto || escuro ? "dark" : "light"} className="grid max-md:fixed max-md:top-[max(1.125rem,env(safe-area-inset-top))] max-md:right-4"><MenuDoPerfil entrou={!!eu} escuro={escuro} /></div>
+          <div data-theme={topoNaFoto || escuro ? "dark" : "light"} className={`grid ${pathname === "/painel" ? "max-md:absolute" : "max-md:fixed"} max-md:top-[max(1.125rem,env(safe-area-inset-top))] max-md:right-4`}><MenuDoPerfil eu={eu} escuro={escuro} /></div>
         </div>
       </header>
       <nav aria-label="Principal" data-theme={abasNaFoto || escuro ? "dark" : "light"} className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center *:pointer-events-auto md:hidden"><TabBar items={abas} value={pathname} link={Aba} /></nav>
@@ -76,14 +76,15 @@ export function Site() {
   );
 }
 
-function MenuDoPerfil({ entrou, escuro }: { entrou: boolean; escuro: boolean }) {
+function MenuDoPerfil({ eu, escuro }: { eu?: Eu | null; escuro: boolean }) {
   const ir = useNavigate();
   const convite = useConvite();
   const [ajuda, setAjuda] = useState(false);
   return (
     <>
-      <Menu className="perfil" align="end" aria-label={entrou ? "Meu perfil e opções" : "Entrar e opções"} icon={<Icone nome="pessoa" className="size-6" />} items={[
-        { label: entrou ? "Meu perfil" : "Entrar", icon: <Icone nome="pessoa" />, onSelect: () => ir("/perfil") },
+      <Menu className="perfil opcoes" align="end" aria-label={eu ? "Meu perfil e opções" : "Entrar e opções"} icon={<Icone nome="pessoa" className="size-6" />} items={[
+        { label: eu ? "Meu perfil" : "Entrar", icon: <Icone nome="pessoa" />, onSelect: () => ir("/perfil") },
+        ...(eu?.equipe ? [{ label: "Painel", icon: <Icone nome="lapis" />, onSelect: () => ir("/painel") }] : []),
         { label: escuro ? "Modo claro" : "Modo escuro", icon: <Icone nome={escuro ? "sol" : "lua"} />, onSelect: trocaTema },
         ...(jaInstalado ? [] : [{ label: "Instalar o app", icon: <Icone nome="baixar" />, onSelect: () => (convite ? instalar() : setAjuda(true)) }]),
       ]} />

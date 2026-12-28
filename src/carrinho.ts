@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from "react";
-import { ITENS } from "../compartilhado/cardapio.ts";
+import type { Item } from "../compartilhado/cardapio.ts";
+import { useCardapio } from "./cardapio.ts";
 
 /** O carrinho fica guardado neste aparelho, igual em todas as abas. */
-export type Linha = { id: string; qtd: number; obs: string };
+export type Linha = { id: number; qtd: number; obs: string };
 const CHAVE = "felicita:carrinho";
 export const LIMITE = 50; // por linha, o mesmo do servidor
 
-// Item que saiu do cardápio sai do carrinho.
 const ler = (): Linha[] => {
   try {
-    return (JSON.parse(localStorage[CHAVE]) as Linha[]).filter((l) => ITENS.some((i) => i.id === l.id));
+    return (JSON.parse(localStorage[CHAVE]) as Linha[]).filter((l) => Number.isInteger(l.id));
   } catch {
     return []; // nada salvo, texto estragado ou armazenamento bloqueado
   }
@@ -27,15 +27,18 @@ function muda(novas: Linha[]) {
   avisa();
 }
 export const esvazia = () => muda([]);
-export function adiciona(id: string, qtd: number, obs: string) {
+export function adiciona(id: number, qtd: number, obs: string) {
   const i = linhas.findIndex((l) => l.id === id && l.obs === obs);
   muda(i < 0 ? [...linhas, { id, qtd, obs }] : linhas.with(i, { ...linhas[i], qtd: Math.min(LIMITE, linhas[i].qtd + qtd) }));
 }
 /** Zero tira a linha. */
 export const mudaQtd = (linha: Linha, qtd: number) => muda(qtd ? linhas.map((l) => (l === linha ? { ...l, qtd } : l)) : linhas.filter((l) => l !== linha));
 
+/** `linhas` tem só o que dá para pedir agora, e `sumiram` conta o que esgotou ou saiu do cardápio. */
 export function useCarrinho() {
   const guardadas = useSyncExternalStore((f) => (ouvintes.add(f), () => void ouvintes.delete(f)), () => linhas);
-  const comItem = guardadas.map((linha) => ({ linha, item: ITENS.find((i) => i.id === linha.id)! }));
-  return { linhas: comItem, qtd: guardadas.reduce((s, l) => s + l.qtd, 0), total: comItem.reduce((s, l) => s + l.linha.qtd * l.item.preco, 0) };
+  const { secoes } = useCardapio();
+  const itens = new Map(secoes?.flatMap((s) => s.itens).filter((i) => !i.esgotado).map((i) => [i.id, i]));
+  const comItem = guardadas.map((linha) => ({ linha, item: itens.get(linha.id) })).filter((l): l is { linha: Linha; item: Item } => !!l.item);
+  return { linhas: comItem, qtd: comItem.reduce((s, l) => s + l.linha.qtd, 0), total: comItem.reduce((s, l) => s + l.linha.qtd * l.item.preco, 0), sumiram: secoes ? guardadas.length - comItem.length : 0 };
 }

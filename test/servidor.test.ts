@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, mock, test } from "node:test";
-import { ITENS } from "../compartilhado/cardapio.ts";
+import type { Item } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
 import { mensagem, type Pedido, reais } from "../compartilhado/pedido.ts";
 import servidor from "../worker/index.ts";
@@ -17,7 +17,7 @@ beforeEach(() => ((emailCai = false), mock.timers.setTime(SABADO)));
 /** O servidor de verdade sobre um banco em memória. */
 function pizzaria() {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync("db/migrations/0001_inicial.sql", "utf8"));
+  for (const f of readdirSync("db/migrations").sort()) db.exec(readFileSync(`db/migrations/${f}`, "utf8"));
   const roda = (q: string, a: any[] = []): any => {
     // O D1 aceita ?1 repetido com valores na ordem, e o node:sqlite pede por nome.
     const p = () => (/\?\d/.test(q) ? [Object.fromEntries(a.map((v, i) => [`?${i + 1}`, v]))] : a);
@@ -32,9 +32,9 @@ function pizzaria() {
   const pessoa = (ip = "local") => {
     let biscoito = "";
     return async (metodo: string, rota: string, corpo?: unknown) => {
-      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: biscoito }, body: corpo && JSON.stringify(corpo) }, { DB, REMETENTE: "x" } as any);
+      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: biscoito }, body: corpo instanceof Uint8Array ? corpo : corpo && JSON.stringify(corpo) } as RequestInit, { DB, REMETENTE: "x", EQUIPE: "outra@x.com, Dona@X.com" } as any);
       biscoito = r.headers.get("set-cookie")?.split(";")[0] ?? biscoito;
-      return { status: r.status, d: (await r.json()) as any };
+      return { status: r.status, d: (r.headers.get("content-type")?.includes("json") ? await r.json() : new Uint8Array(await r.arrayBuffer())) as any };
     };
   };
   return { db, pessoa };
@@ -47,7 +47,7 @@ async function cliente(loja: ReturnType<typeof pizzaria>, email: string) {
   assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido })).status, 201);
   return f;
 }
-const PIZZA = ITENS[0];
+const PIZZA = pizzaria().db.prepare("SELECT * FROM itens ORDER BY id LIMIT 1").get() as unknown as Item;
 const compra = (mais = {}) => ({ tipo: "retirada", pagamento: "pix", troco: null, total: PIZZA.preco * 2, itens: [{ id: PIZZA.id, qtd: 2, obs: "sem\ncebola" }], ...mais });
 
 test("a pizzaria abre de sexta a domingo, das 18h às 22h de Brasília", () => {
@@ -111,7 +111,57 @@ test("pedido usa o preço do servidor, guarda o histórico e monta a mensagem", 
   ].join("\n"));
 });
 
-test("cada item tem um id só dele", () => assert.equal(new Set(ITENS.map((i) => i.id)).size, ITENS.length));
+test("só a equipe mexe no cardápio", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com");
+  const antes = (await ana("GET", "/cardapio")).d;
+  const NOVO = { secao_id: 1, nome: "X", descricao: "", preco: 100, foto: "" };
+  for (const [metodo, rota, corpo] of [["POST", "secoes", { nome: "X" }], ["PUT", "secoes/1", { nome: "X" }], ["DELETE", "secoes/1"], ["PUT", "secoes/ordem", { ids: [2, 1] }], ["POST", "itens", NOVO], ["PUT", "itens/1", NOVO], ["DELETE", "itens/1"], ["POST", "fotos", new Uint8Array([255, 216, 255])]] as const) {
+    assert.equal((await ana(metodo, `/painel/${rota}`, corpo)).status, 403, rota);
+    assert.equal((await loja.pessoa()(metodo, `/painel/${rota}`, corpo)).status, 401, rota);
+  }
+  assert.deepEqual((await ana("GET", "/cardapio")).d, antes);
+  assert.deepEqual([(await ana("GET", "/eu")).d.equipe, (await dona("GET", "/eu")).d.equipe], [false, true]);
+});
+
+test("a pizzaria cria seção e item, muda a ordem, move e apaga", async () => {
+  const loja = pizzaria(), f = await cliente(loja, "dona@x.com"), ver = async () => (await f("GET", "/cardapio")).d;
+  const { id: secao } = (await f("POST", "/painel/secoes", { nome: " Pizzas  doces " })).d;
+  const JPEG = new Uint8Array([255, 216, 255, 1, 2, 3]);
+  const { foto } = (await f("POST", "/painel/fotos", JPEG)).d;
+  assert.deepEqual((await f("GET", foto.slice(4))).d, JPEG);
+  assert.equal((await f("POST", "/painel/fotos", new Uint8Array([60, 104, 116]))).status, 400);
+  const item = { secao_id: secao, nome: "Brigadeiro", descricao: "Chocolate", preco: 4500, foto };
+  const { id } = (await f("POST", "/painel/itens", item)).d;
+  assert.deepEqual((await ver()).at(-1), { id: secao, nome: "Pizzas doces", itens: [{ id, nome: "Brigadeiro", descricao: "Chocolate", preco: 4500, foto, esgotado: false }] });
+  for (const ruim of [{ preco: 0 }, { preco: 1.5 }, { preco: "45" }, { nome: " " }, { foto: "javascript:alert(1)" }, { foto: "https://x.com/a.jpg" }]) assert.equal((await f("POST", "/painel/itens", { ...item, ...ruim })).status, 400, JSON.stringify(ruim));
+  assert.equal((await f("POST", "/painel/itens", { ...item, secao_id: 99 })).status, 404);
+  await f("PUT", "/painel/secoes/ordem", { ids: [secao, 2, 1] });
+  assert.deepEqual((await ver()).map((s: any) => s.id), [secao, 2, 1]);
+  await f("PUT", `/painel/itens/${id}`, { ...item, secao_id: 1 }); // vai para o fim da outra seção
+  assert.equal((await ver()).at(-1).itens.at(-1).id, id);
+  assert.equal((await f("DELETE", `/painel/itens/${id}`)).status, 200);
+  assert.equal((await f("PUT", `/painel/itens/${id}`, item)).status, 404);
+  mock.timers.setTime(SABADO + 90_000_000);
+  await f("POST", "/painel/fotos", JPEG); // a foto que ficou sem item sai no envio seguinte
+  assert.equal((await f("GET", foto.slice(4))).status, 404);
+  await f("DELETE", "/painel/secoes/1");
+  assert.deepEqual((await ver()).map((s: any) => s.id), [secao, 2]);
+  assert.equal(loja.db.prepare("SELECT count(*) n FROM itens WHERE secao_id = 1").get()!.n, 0);
+});
+
+test("item esgotado, apagado ou com preço novo não entra no pedido pelo valor antigo", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com");
+  const muda = (d: object) => dona("PUT", `/painel/itens/${PIZZA.id}`, { secao_id: 1, nome: PIZZA.nome, descricao: "", preco: PIZZA.preco, foto: "", ...d });
+  await muda({ preco: PIZZA.preco + 100 });
+  assert.match((await ana("POST", "/pedidos", compra())).d.erro, /preços mudaram/);
+  await muda({ esgotado: true });
+  assert.match((await ana("POST", "/pedidos", compra())).d.erro, /esgotou/);
+  await muda({});
+  assert.equal((await ana("POST", "/pedidos", compra())).status, 201);
+  await dona("DELETE", `/painel/itens/${PIZZA.id}`);
+  assert.equal((await ana("POST", "/pedidos", compra())).status, 409);
+  assert.equal((await ana("GET", "/pedidos")).d[0].itens[0].nome, PIZZA.nome); // o histórico não muda
+});
 
 test("uma rede IPv6 sozinha não esgota os códigos dos outros", async () => {
   const loja = pizzaria();

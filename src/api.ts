@@ -1,10 +1,10 @@
 import { useState } from "react";
 
 export type Endereco = { id: number; cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string };
-export type Eu = { nome: string; telefone: string; email: string; enderecos: Endereco[] };
+export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; enderecos: Endereco[] };
 
 export async function api<T = unknown>(rota: string, corpo?: unknown, metodo = corpo === undefined ? "GET" : "POST"): Promise<T> {
-  const r = await fetch(`/api${rota}`, { method: metodo, headers: corpo === undefined ? undefined : { "content-type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }).catch(() => {
+  const r = await fetch(`/api${rota}`, { method: metodo, headers: corpo === undefined ? undefined : { "content-type": corpo instanceof Blob ? corpo.type : "application/json" }, body: corpo === undefined || corpo instanceof Blob ? corpo : JSON.stringify(corpo) }).catch(() => {
     throw new Error("Sem conexão. Confira a internet e tente de novo.");
   });
   const dados = await r.json().catch(() => null);

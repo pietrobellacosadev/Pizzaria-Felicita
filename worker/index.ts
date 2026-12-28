@@ -4,15 +4,15 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { ITENS } from "../compartilhado/cardapio.ts";
+import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
 import { PAGAMENTOS } from "../compartilhado/pedido.ts";
 
-type App = { Bindings: { DB: D1Database; REMETENTE: string; RESEND_SEGREDO?: string }; Variables: { cliente: number | null } };
+type App = { Bindings: { DB: D1Database; REMETENTE: string; RESEND_SEGREDO?: string; EQUIPE?: string }; Variables: { cliente: number | null } };
 const app = new Hono<App>();
 const PRAZO = 90 * 24 * 3600; // segundos que a sessão dura
 
-function falha(status: 400 | 401 | 404 | 409 | 429 | 503, erro: string): never {
+function falha(status: 400 | 401 | 403 | 404 | 409 | 429 | 503, erro: string): never {
   throw new HTTPException(status, { message: erro });
 }
 const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -125,6 +125,76 @@ app.post("/api/sair", async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- Cardápio ----------
+app.get("/api/cardapio", async (c) => {
+  const [secoes, itens] = await c.env.DB.batch<any>([
+    c.env.DB.prepare("SELECT id, nome FROM secoes ORDER BY ordem, id"),
+    c.env.DB.prepare("SELECT id, secao_id, nome, descricao, preco, foto, esgotado FROM itens ORDER BY ordem, id"),
+  ]);
+  c.header("Cache-Control", "no-cache");
+  return c.json(secoes.results.map((s): Secao => ({ ...s, itens: itens.results.filter((i) => i.secao_id === s.id).map(({ secao_id, ...i }): Item => ({ ...i, esgotado: !!i.esgotado })) })));
+});
+app.get("/api/fotos/:id", async (c) => {
+  const dados = await c.env.DB.prepare("SELECT dados FROM fotos WHERE id = ?").bind(c.req.param("id")).first<ArrayLike<number>>("dados");
+  if (!dados) falha(404, "Essa foto não existe mais.");
+  return c.body(new Uint8Array(dados), 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" }); // foto nova ganha endereço novo
+});
+
+// ---------- Painel ----------
+/** EQUIPE é a lista de e-mails da pizzaria, separados por vírgula. O e-mail da conta foi confirmado por código, e ninguém consegue trocá-lo. */
+const daEquipe = (c: Context<App>, email: string) => (c.env.EQUIPE ?? (import.meta.env?.DEV ? "pizzaria@exemplo.com" : "")).toLowerCase().split(",").some((x) => x.trim() === email);
+app.use("/api/painel/*", async (c, next) => {
+  const email = await c.env.DB.prepare("SELECT email FROM clientes WHERE id = ?").bind(dono(c)).first<string>("email");
+  if (!email || !daEquipe(c, email)) falha(403, "Esta parte é só da pizzaria.");
+  await next();
+});
+const SUMIU = "Isso não existe mais. Recarregue a página.";
+
+app.post("/api/painel/secoes", async (c) =>
+  c.json(await c.env.DB.prepare("INSERT INTO secoes (nome, ordem) SELECT ?, coalesce(max(ordem), 0) + 1 FROM secoes RETURNING id").bind(texto((await corpo(c)).nome, "o nome da seção", 40, true)).first(), 201));
+app.put("/api/painel/secoes/:id{[0-9]+}", async (c) => {
+  const r = await c.env.DB.prepare("UPDATE secoes SET nome = ? WHERE id = ?").bind(texto((await corpo(c)).nome, "o nome da seção", 40, true), c.req.param("id")).run();
+  return r.meta.changes ? c.json({ ok: true }) : falha(404, SUMIU);
+});
+
+async function item(c: Context<App>) {
+  const d = await corpo(c), foto = String(d.foto ?? "");
+  if (foto && !/^(\/api\/fotos\/[0-9a-f-]{36}|https:\/\/images\.unsplash\.com\/\S+)$/.test(foto)) falha(400, "Escolha a foto de novo.");
+  if (!(await c.env.DB.prepare("SELECT id FROM secoes WHERE id = ?").bind(inteiro(d.secao_id, 1, 2 ** 53) ? d.secao_id : 0).first())) falha(404, "Essa seção não existe mais. Recarregue a página.");
+  return [d.secao_id as number, texto(d.nome, "o nome do item", 80, true), texto(d.descricao, "a descrição", 300), inteiro(d.preco, 1, 1_000_000) ? d.preco : falha(400, "Confira o preço."), foto, d.esgotado ? 1 : 0] as const;
+}
+app.post("/api/painel/itens", async (c) =>
+  c.json(await c.env.DB.prepare("INSERT INTO itens (secao_id, nome, descricao, preco, foto, esgotado, ordem) SELECT ?1, ?2, ?3, ?4, ?5, ?6, coalesce(max(ordem), 0) + 1 FROM itens WHERE secao_id = ?1 RETURNING id").bind(...(await item(c))).first(), 201));
+app.put("/api/painel/itens/:id{[0-9]+}", async (c) => {
+  // Quem muda de seção vai para o fim dela.
+  const r = await c.env.DB.prepare(`UPDATE itens SET secao_id = ?1, nome = ?2, descricao = ?3, preco = ?4, foto = ?5, esgotado = ?6,
+    ordem = CASE WHEN secao_id = ?1 THEN ordem ELSE (SELECT coalesce(max(o.ordem), 0) + 1 FROM itens o WHERE o.secao_id = ?1) END WHERE id = ?7`).bind(...(await item(c)), Number(c.req.param("id"))).run();
+  return r.meta.changes ? c.json({ ok: true }) : falha(404, SUMIU);
+});
+app.delete("/api/painel/:tabela{secoes|itens}/:id{[0-9]+}", async (c) => {
+  await c.env.DB.prepare(`DELETE FROM ${c.req.param("tabela")} WHERE id = ?`).bind(c.req.param("id")).run(); // a seção leva os itens dela
+  return c.json({ ok: true });
+});
+/** Recebe todos os ids na ordem nova. */
+app.put("/api/painel/:tabela{secoes|itens}/ordem", async (c) => {
+  const { ids } = await corpo(c), tabela = c.req.param("tabela");
+  if (!Array.isArray(ids) || !ids.every((x) => inteiro(x, 1, 2 ** 53))) falha(400, "Dados inválidos.");
+  await c.env.DB.prepare(`UPDATE ${tabela} SET ordem = (SELECT key FROM json_each(?1) WHERE value = ${tabela}.id) WHERE id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(ids)).run();
+  return c.json({ ok: true });
+});
+/** O navegador já manda a foto cortada e reduzida, em JPEG. */
+app.post("/api/painel/fotos", async (c) => {
+  const dados = new Uint8Array(await c.req.arrayBuffer()), id = crypto.randomUUID();
+  if (dados.length > 1_000_000) falha(400, "Essa foto é grande demais.");
+  if (dados[0] !== 0xff || dados[1] !== 0xd8 || dados[2] !== 0xff) falha(400, "Esse arquivo não é uma foto.");
+  await c.env.DB.batch([
+    // Fotos trocadas, de itens apagados ou enviadas sem salvar o item. O dia de folga protege quem está com o formulário aberto.
+    c.env.DB.prepare("DELETE FROM fotos WHERE criado_em < ? AND NOT EXISTS (SELECT 1 FROM itens WHERE foto = '/api/fotos/' || fotos.id)").bind(Date.now() - 86_400_000),
+    c.env.DB.prepare("INSERT INTO fotos VALUES (?, ?, ?)").bind(id, dados, Date.now()),
+  ]);
+  return c.json({ foto: `/api/fotos/${id}` }, 201);
+});
+
 // ---------- Perfil ----------
 const dono = (c: Context<App>) => c.get("cliente") ?? falha(401, "Entre na sua conta para continuar.");
 
@@ -135,7 +205,7 @@ app.get("/api/eu", async (c) => {
     c.env.DB.prepare("SELECT nome, telefone, email FROM clientes WHERE id = ?").bind(id),
     c.env.DB.prepare(`SELECT id, ${LUGAR} FROM enderecos WHERE cliente_id = ? ORDER BY usado_em DESC`).bind(id),
   ]);
-  return c.json({ ...quem.results[0], enderecos: enderecos.results });
+  return c.json({ ...quem.results[0], equipe: daEquipe(c, quem.results[0].email as string), enderecos: enderecos.results });
 });
 app.put("/api/eu", async (c) => {
   const id = dono(c);
@@ -177,12 +247,13 @@ app.post("/api/pedidos", async (c) => {
   if (!entrega && d.tipo !== "retirada") falha(400, "Escolha entrega ou retirada.");
   if (!Array.isArray(d.itens) || !d.itens.length || d.itens.length > 40) falha(400, "Confira os itens do pedido.");
   // Nome e preço vêm sempre do servidor: o total que o navegador manda serve só para conferir.
+  const cardapio = (await db.prepare("SELECT id, nome, preco FROM itens WHERE NOT esgotado AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(d.itens.map((i) => i?.id ?? 0))).all<Item>()).results;
   const itens = d.itens.map((i) => {
-    const item = ITENS.find((x) => x.id === i?.id) ?? falha(409, "Um item saiu do cardápio. Recarregue a página para ver.");
+    const item = cardapio.find((x) => x.id === i?.id) ?? falha(409, "Um item esgotou ou saiu do cardápio. Confira o pedido e envie de novo.");
     return { nome: item.nome, qtd: inteiro(i.qtd, 1, 50) ? i.qtd : falha(400, "Confira as quantidades."), preco: item.preco, obs: texto(i.obs, "a observação", 140) };
   });
   const total = itens.reduce((s, i) => s + i.preco * i.qtd, 0);
-  if (d.total !== total) falha(409, "Os preços mudaram. Recarregue a página e confira o total.");
+  if (d.total !== total) falha(409, "Os preços mudaram. Confira o novo total e envie de novo.");
   let troco: number | null = null;
   if (pagamento === "dinheiro" && d.troco != null) troco = inteiro(d.troco, total, 10_000_000) ? d.troco : falha(400, "O troco precisa ser para um valor a partir do total.");
 

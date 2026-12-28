@@ -1,3 +1,4 @@
+import { SegmentedControl } from "glisse";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
@@ -12,10 +13,10 @@ import { Campo, Erro, Foto, Topo, WhatsApp } from "./ui.tsx";
 export const linhaDoEndereco = (e: Endereco) => [e.rua, e.numero, e.complemento].filter(Boolean).join(", ");
 const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)));
 
-const CamposDaPessoa = ({ eu }: { eu?: Eu }) => (
+const CamposDaPessoa = ({ eu }: { eu: { nome?: string; telefone?: string } }) => (
   <div className="grid gap-4 sm:grid-cols-2">
-    <Campo nome="Nome" name="nome" defaultValue={eu?.nome} autoFocus={!eu} required maxLength={80} autoComplete="name" />
-    <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu && telefone(eu.telefone)} required type="tel" maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
+    <Campo nome="Nome" name="nome" defaultValue={eu.nome} required maxLength={80} autoComplete="name" />
+    <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu.telefone && telefone(eu.telefone)} required type="tel" pattern="(\D*\d){10,13}\D*" title="Coloque o DDD e o número." maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
   </div>
 );
 
@@ -29,7 +30,7 @@ async function buscaCep({ target }: ChangeEvent<HTMLInputElement>) {
   poe("rua", d.logradouro), poe("bairro", d.bairro), poe("cidade", d.localidade);
   (form.elements.namedItem("numero") as HTMLInputElement).focus();
 }
-const CamposDoEndereco = ({ e }: { e?: Endereco }) => (
+const CamposDoEndereco = ({ e }: { e?: Partial<Endereco> }) => (
   <div className="grid grid-cols-6 gap-4">
     <Campo className="col-span-3 sm:col-span-2" nome="CEP" name="cep" defaultValue={e?.cep} onChange={buscaCep} required inputMode="numeric" pattern="\d{5}-?\d{3}" title="São 8 números." maxLength={9} autoComplete="postal-code" placeholder="00000-000" />
     <Campo className="col-span-6 sm:col-span-4" nome="Rua" name="rua" defaultValue={e?.rua} required maxLength={120} autoComplete="address-line1" />
@@ -61,52 +62,58 @@ export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar
   );
 }
 
-/** Três passos numa tela só: e-mail, código e, para quem é novo, o cadastro. */
+/** Entrar pede só o e-mail. Criar conta pede tudo antes. Nos dois, um código confirma que o e-mail é da pessoa. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
   const { recarregar, erroDaConta } = useConta();
   const { ocupado, erro, setErro, executar } = useAcao();
-  const [passo, setPasso] = useState<"email" | "codigo" | "cadastro">("email");
-  const [email, setEmail] = useState("");
+  const [modo, setModo] = useState("entrar");
+  const [passo, setPasso] = useState<"dados" | "codigo" | "cadastro">("dados");
+  const [dados, setDados] = useState<Record<string, string>>({}); // o que já foi digitado, para não pedir duas vezes
   const [envio, setEnvio] = useState<{ pedido: string; codigo?: string }>({ pedido: "" });
+  const cria = modo === "criar";
   const enviar = (e: FormEvent<HTMLFormElement>) => {
-    const d = campos(e);
+    const d = { ...dados, ...(campos(e) as Record<string, string>) };
+    setDados(d);
     executar(async () => {
-      if (passo === "email") return setEnvio(await api("/codigo", { email })), setPasso("codigo");
-      if (passo === "codigo" && (await api<{ cadastro: boolean }>("/entrar", { ...d, pedido: envio.pedido })).cadastro) return setPasso("cadastro");
-      if (passo === "cadastro") await api("/cadastro", { ...d, pedido: envio.pedido });
+      if (passo === "dados") return setEnvio(await api("/codigo", { email: d.email })), setPasso("codigo");
+      const { pedido } = envio;
+      if (passo === "cadastro") await api("/cadastro", { ...d, pedido });
+      else if ((await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido })).cadastro) {
+        // Quem pediu para entrar ainda não tem conta; quem está criando só volta aqui se algum dado for recusado, porque o código já foi gasto.
+        if (!cria) return setPasso("cadastro");
+        await api("/cadastro", { ...d, pedido }).catch((e) => { setPasso("cadastro"); throw e; });
+      }
       await recarregar();
     });
   };
-  const volta = () => (setErro(""), setPasso("email"));
+  const volta = () => (setErro(""), setPasso("dados"));
+  const titulo = passo === "codigo" ? "Confira seu e-mail" : passo === "cadastro" ? "Falta só o cadastro" : cria ? "Crie sua conta" : "Entre na sua conta";
+  const ficha = <><CamposDaPessoa eu={dados} /><h3 className="mt-2">Endereço de entrega</h3><CamposDoEndereco e={dados} /></>;
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <m.form key={passo} onSubmit={enviar} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }} className="grid w-full max-w-lg gap-5">
-        {passo === "email" && (
-          <>
-            <div><Titulo className="text-[2.75rem]! leading-none!">Entre ou crie sua conta</Titulo><p className="mt-3">{frase}</p></div>
-            <Campo nome="E-mail" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </>
-        )}
-        {passo === "codigo" && (
-          <>
-            <div><Titulo className="text-[2.75rem]! leading-none!">Confira seu e-mail</Titulo><p className="mt-3">Mandamos um código para <strong className="wrap-anywhere">{email}</strong>. Olhe também no spam.</p></div>
-            {import.meta.env.DEV && <p className="cartao">Neste computador o e-mail não é enviado. Código: <strong>{envio.codigo}</strong></p>}
-            <Campo nome="Código de 6 números" name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="São 6 números." maxLength={6} />
-          </>
-        )}
-        {passo === "cadastro" && (
-          <>
-            <div><Titulo className="text-[2.75rem]! leading-none!">Falta só o cadastro</Titulo><p className="mt-3">É uma vez só. Usamos esses dados apenas para o seu pedido.</p></div>
-            <CamposDaPessoa />
-            <h3 className="mt-2">Endereço de entrega</h3>
-            <CamposDoEndereco />
-          </>
-        )}
-        <Erro>{erro || erroDaConta}</Erro>
-        <button type="submit" disabled={ocupado} className="botao">{passo === "email" ? "Receber código" : passo === "codigo" ? "Entrar" : "Criar conta"}</button>
-        {passo !== "email" && <button type="button" className="texto justify-self-center" onClick={volta}>{passo === "codigo" ? "Pedir outro código ou trocar o e-mail" : "Usar outro e-mail"}</button>}
-      </m.form>
-    </AnimatePresence>
+    <div className="@container grid w-full max-w-lg gap-6">
+      {passo === "dados" && <SegmentedControl aria-label="Entrar ou criar conta" className="escolha" value={modo} onValueChange={(v) => (setErro(""), setModo(v))} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} />}
+      <AnimatePresence mode="wait" initial={false}>
+        <m.form key={passo + modo} onSubmit={enviar} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }} className="grid gap-5">
+          <div>
+            <Titulo className="text-[2.75rem]! leading-none!">{titulo}</Titulo>
+            <p className="mt-3">{passo === "codigo" ? <>Mandamos um código para <strong className="wrap-anywhere">{dados.email}</strong>. Olhe também no spam.</>
+              : passo === "cadastro" ? <>Ainda não há conta com <strong className="wrap-anywhere">{dados.email}</strong>. Complete os dados para criar.</>
+              : cria ? "É uma vez só, sem senha para decorar. Usamos esses dados apenas para o seu pedido." : frase}</p>
+          </div>
+          {passo === "dados" && <Campo nome="E-mail" name="email" type="email" required autoComplete="email" maxLength={200} value={dados.email ?? ""} onChange={(e) => setDados({ ...dados, email: e.target.value })} />}
+          {passo === "codigo" && (
+            <>
+              {import.meta.env.DEV && <p className="cartao">Neste computador o e-mail não é enviado. Código: <strong>{envio.codigo}</strong></p>}
+              <Campo nome="Código de 6 números" name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="São 6 números." maxLength={6} />
+            </>
+          )}
+          {(passo === "cadastro" || (passo === "dados" && cria)) && ficha}
+          <Erro>{erro || erroDaConta}</Erro>
+          <button type="submit" disabled={ocupado} className="botao">{passo === "cadastro" || (passo === "codigo" && cria) ? "Criar conta" : passo === "codigo" ? "Entrar" : cria ? "Continuar" : "Receber código"}</button>
+          {passo !== "dados" && <button type="button" className="texto justify-self-center" onClick={volta}>{passo === "codigo" ? "Pedir outro código ou trocar o e-mail" : "Usar outro e-mail"}</button>}
+        </m.form>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -117,7 +124,7 @@ export function Perfil() {
     <section className="grid min-h-svh lg:grid-cols-2">
       <div className="max-lg:hidden"><Foto src={foto("1565299624946-b28f40a0ae38", 1100, 1300, 0.45)} loading="eager" /></div>
       <div className="grid content-center justify-items-center px-4 pt-24 pb-20 sm:px-8">
-      {eu === null ? <Entrar frase="Informe seu e-mail e mandamos um código, sem senha para decorar. Seus endereços e pedidos ficam guardados aqui." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
+      {eu === null ? <Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
       </div>
     </section>
   );

@@ -3,6 +3,7 @@ import * as m from "motion/react-m";
 import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
 import { situacao, WHATSAPP } from "../compartilhado/loja.ts";
 import { zap } from "./api.ts";
+import { atualizaCardapio, useCardapio } from "./cardapio.ts";
 
 const TRACOS = {
   inicio: "M3 9.500 10 3.500l7 6V17h-4.500v-4.500h-5V17H3z",
@@ -19,6 +20,10 @@ const TRACOS = {
   casa: "M3 9.500 10 3.500l7 6V17H3zM10 14.500s2.500-1.500 2.500-3.200a1.300 1.300 0 0 0-2.500-.5 1.300 1.300 0 0 0-2.500.5c0 1.700 2.500 3.200 2.500 3.200z",
   lua: "M16.500 11.800A7 7 0 0 1 8.200 3.500a7 7 0 1 0 8.300 8.300z",
   sol: "M10 13.300a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600zM10 2v1.500M10 16.500V18M2 10h1.500M16.500 10H18M4.300 4.300l1.100 1.100M14.600 14.600l1.100 1.100M4.300 15.700l1.100-1.100M14.600 5.400l1.100-1.100",
+  lapis: "M4 16l.8-3.500 8.700-8.700 2.700 2.700-8.700 8.700zM11.800 5.500l2.700 2.700",
+  sobe: "M10 16V4M5 9l5-5 5 5",
+  desce: "M10 4v12M5 11l5 5 5-5",
+  lixo: "M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.8 11h8.400l.8-11M8.500 8.500v5M11.500 8.500v5",
   baixar: "M10 3v9.500M6 9l4 4 4-4M4 16.500h12",
 };
 export const Icone = ({ nome, className = "size-5" }: { nome: keyof typeof TRACOS; className?: string }) => (
@@ -33,7 +38,7 @@ export const WhatsApp = ({ className = "size-5 shrink-0" }: { className?: string
 /** Com `crossOrigin` a cópia guardada pelo aplicativo ocupa só o tamanho da foto. Sem internet e sem cópia, fica o fundo. */
 export function Foto({ className = "", ...resto }: ComponentProps<"img">) {
   const [falhas, setFalhas] = useState(0); // a rede do celular oscila: tenta mais duas vezes antes de desistir
-  return falhas > 2 ? <span className="grid size-full place-items-center bg-tinta/10 text-cinza"><Icone nome="pizza" className="size-1/4" /></span>
+  return falhas > 2 || !resto.src ? <span className="grid size-full place-items-center bg-tinta/10 text-cinza"><Icone nome="pizza" className="size-1/4" /></span>
     : <img key={falhas} alt="" loading="lazy" crossOrigin="anonymous" {...resto} onError={() => setTimeout(setFalhas, 1500, falhas + 1)} className={`size-full object-cover ${className}`} />;
 }
 
@@ -45,6 +50,12 @@ export function useSituacao() {
     return () => clearInterval(relogio);
   }, []);
   return situacao();
+}
+
+/** No lugar do cardápio, até ele chegar. */
+export function EsperaCardapio() {
+  const { erro } = useCardapio();
+  return erro ? <div className="grid justify-items-start gap-4"><Erro>{erro}</Erro><button type="button" className="vazado" onClick={atualizaCardapio}>Tentar de novo</button></div> : <p role="status">Carregando o cardápio…</p>;
 }
 
 /** Abertura das telas de dentro. */

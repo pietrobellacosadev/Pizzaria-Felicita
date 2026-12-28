@@ -1,8 +1,9 @@
 import { Button, Sheet } from "glisse";
 import { type FormEvent, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { type Item, ITENS } from "../compartilhado/cardapio.ts";
+import type { Item } from "../compartilhado/cardapio.ts";
 import { reais } from "../compartilhado/pedido.ts";
+import { useCardapio } from "./cardapio.ts";
 import { adiciona, LIMITE } from "./carrinho.ts";
 import { Campo, Foto, Icone, Quantidade } from "./ui.tsx";
 
@@ -11,7 +12,7 @@ export function Detalhe() {
   const [params] = useSearchParams();
   const { state, pathname } = useLocation();
   const ir = useNavigate();
-  const aberto = ITENS.find((i) => i.id === params.get("item"));
+  const aberto = useCardapio().secoes?.flatMap((s) => s.itens).find((i) => i.id === Number(params.get("item")));
   const [item, setItem] = useState(aberto); // continua na folha enquanto ela desce
   useEffect(() => void (aberto && setItem(aberto)), [aberto]);
   const fecha = () => (state?.daqui ? ir(-1) : ir(pathname, { replace: true, preventScrollReset: true }));
@@ -32,7 +33,7 @@ function Escolha({ item, aoFechar }: { item: Item; aoFechar: () => void }) {
       <Campo nome="Alguma observação?" maxLength={140} placeholder="Ex.: sem cebola" value={obs} onChange={(e) => setObs(e.target.value)} />
       <div className="flex flex-wrap items-center gap-3">
         <Quantidade qtd={qtd} aoMudar={setQtd} nome={item.nome} max={LIMITE} />
-        <button type="submit" className="botao flex-1 px-3! whitespace-nowrap">Adicionar {reais(item.preco * qtd)}</button>
+        <button type="submit" disabled={item.esgotado} className="botao flex-1 px-3! whitespace-nowrap">{item.esgotado ? "Esgotado" : `Adicionar ${reais(item.preco * qtd)}`}</button>
       </div>
     </form>
   );

@@ -2,14 +2,14 @@ import { useInView, useReducedMotion, useScroll, useTransform } from "motion/rea
 import * as m from "motion/react-m";
 import { type ComponentProps, useRef } from "react";
 import { Link } from "react-router";
-import { foto, SECOES } from "../compartilhado/cardapio.ts";
+import { foto } from "../compartilhado/cardapio.ts";
 import { ENDERECO, HORARIO, LUGAR, SEMANA } from "../compartilhado/loja.ts";
-import { Prato } from "./Cardapio.tsx";
+import { useCardapio } from "./cardapio.ts";
+import { Prato } from "./TelaCardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
 import { BotaoVidro, Foto, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
 
 const CAPA = "1762922425256-621f056e1ebb";
-const DESTAQUES = SECOES[0].itens.slice(0, 3);
 type NomeDoIcone = ComponentProps<typeof Icone>["nome"];
 const FATOS: [NomeDoIcone, string][] = [["casa", "Entrega na sua casa"], ["sacola", "Ou retirada no local"], ["relogio", `${HORARIO.dias}, ${HORARIO.horas}`], ["cartao", "Pix, cartão ou dinheiro"]];
 const PASSOS: [NomeDoIcone, string, string][] = [["pizza", "Escolha as pizzas", "Monte o pedido pelo cardápio e deixe uma observação se precisar."], ["local", "Entrega ou retirada", "Diga o endereço da entrega ou avise que vem buscar."], ["sacola", "Confirme no WhatsApp", "A mensagem vai pronta. Você só toca em enviar."]];
@@ -18,6 +18,7 @@ const Redondo = ({ nome }: { nome: NomeDoIcone }) => <span className="grid size-
 
 export function Inicio() {
   const { aberta, texto } = useSituacao();
+  const destaques = useCardapio().secoes?.find((s) => s.itens.length)?.itens.filter((i) => !i.esgotado).slice(0, 3);
   const parado = useReducedMotion();
   const { scrollY } = useScroll();
   const desce = useTransform(scrollY, [0, 900], [0, parado ? 0 : 140]);
@@ -65,11 +66,13 @@ export function Inicio() {
         </m.div>
       </section>
 
+      {destaques?.length !== 0 && (
       <section className="mx-auto max-w-6xl px-4 py-20 md:px-8 md:py-28">
         <div className="text-center"><h2 className="friso">Destaques do cardápio</h2><p className="mt-3 text-cinza">Alguns sabores para começar</p></div>
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:last-child]:hidden">{DESTAQUES.map((i) => <Prato key={i.id} item={i} />)}</ul>
+        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:last-child]:hidden">{destaques?.map((i) => <Prato key={i.id} item={i} />)}</ul>
         <div className="mt-10 text-center"><Link to="/cardapio" className="borda">Ver cardápio completo</Link></div>
       </section>
+      )}
 
       <section className="cheio bg-vinho px-4 py-20 md:px-8 md:py-24">
         <h2 className="friso text-center">Como pedir</h2>

@@ -88,11 +88,11 @@
 .escolha.escolha { --lg-control-size: 48px; --lg-tab-width: calc(100cqw / var(--lg-tabs)); --lg-segment-label: var(--color-tinta); }
 .escolha.escolha .lg-tab { font-size: 1rem; font-weight: 600; }
 .escolha:not([data-lifted]) .lg-tab.lg-tab[data-selected] { color: white; }
-.perfil .lg-menu-card.lg-menu-card { width: 226px; font-size: 1rem; }
-.perfil .lg-menu-surface.lg-glass.lg-glass { box-shadow: 0 6px 22px rgb(36 22 17 / 0.2); }
-.perfil .lg-menu-item.lg-menu-item { min-height: 46px; font-weight: 500; }
-.perfil .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(252 248 238 / 0.94); }
-[data-theme="dark"] .perfil .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(35 25 20 / 0.94); }
+.opcoes .lg-menu-card.lg-menu-card { width: 226px; font-size: 1rem; }
+.opcoes .lg-menu-surface.lg-glass.lg-glass { box-shadow: 0 6px 22px rgb(36 22 17 / 0.2); }
+.opcoes .lg-menu-item.lg-menu-item { min-height: 46px; font-weight: 500; }
+.opcoes .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(252 248 238 / 0.94); }
+[data-theme="dark"] .opcoes .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(35 25 20 / 0.94); }
 .ajuda .lg-dialog-card.lg-dialog-card { width: min(23rem, calc(100vw - 2rem)); }
 .ajuda .lg-dialog-card .lg-dialog-title { font: 500 1.75rem/1.15 var(--font-titulo); }
 .ajuda .lg-dialog-card .lg-dialog-description { font-size: 1.0625rem; line-height: 1.5; }
