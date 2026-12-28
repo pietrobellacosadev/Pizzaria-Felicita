@@ -7,7 +7,7 @@ import { WHATSAPP } from "../compartilhado/loja.ts";
 import { formaDePagar, mensagem, type Pedido, reais, telefone } from "../compartilhado/pedido.ts";
 import { api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, Foto, Instalar, Topo, WhatsApp } from "./ui.tsx";
+import { Campo, Erro, Foto, Topo, WhatsApp } from "./ui.tsx";
 
 export const linhaDoEndereco = (e: Endereco) => [e.rua, e.numero, e.complemento].filter(Boolean).join(", ");
 const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)));
@@ -111,13 +111,13 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
 }
 
 export function Perfil() {
-  const { eu, erroDaConta } = useConta();
+  const { eu, erroDaConta, recarregar } = useConta();
   if (eu) return <Conta eu={eu} />;
   return (
     <section className="grid min-h-svh lg:grid-cols-2">
       <div className="max-lg:hidden"><Foto src={foto("1565299624946-b28f40a0ae38", 1100, 1300, 0.45)} loading="eager" /></div>
       <div className="grid content-center justify-items-center px-4 pt-24 pb-20 sm:px-8">
-      {eu === null ? <Entrar frase="Informe seu e-mail e mandamos um código, sem senha para decorar. Seus endereços e pedidos ficam guardados aqui." /> : erroDaConta ? <Erro>{erroDaConta}</Erro> : <p role="status">Carregando…</p>}
+      {eu === null ? <Entrar frase="Informe seu e-mail e mandamos um código, sem senha para decorar. Seus endereços e pedidos ficam guardados aqui." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
       </div>
     </section>
   );
@@ -175,7 +175,7 @@ function Conta({ eu }: { eu: Eu }) {
             ) : (
               <div className="cartao mt-5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><button type="button" className="texto mt-1" onClick={() => setEdita("dados")}>Editar</button></div>
             )}
-            <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><Instalar className="vazado" /><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button></div>
+            <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button></div>
           </section>
         </div>
       </div>
@@ -190,6 +190,6 @@ const Comanda = ({ p }: { p: Pedido }) => (
     <ul className="mt-3 grid gap-1.5">{p.itens.map((i, n) => <li key={n} className="flex justify-between gap-4"><span>{i.qtd}x {i.nome}{i.obs && <span className="block text-base text-cinza wrap-anywhere">{i.obs}</span>}</span><span className="tabular-nums">{reais(i.preco * i.qtd)}</span></li>)}</ul>
     <p className="mt-3 flex justify-between gap-4 border-t border-linha pt-3 text-lg font-semibold"><span>Total{p.tipo === "entrega" && <span className="text-base font-normal text-cinza"> + entrega</span>}</span><span className="tabular-nums">{reais(p.total)}</span></p>
     <p className="mt-1 text-base text-cinza">{p.endereco || "Retirada no local"}. {formaDePagar(p)}.</p>
-    <a href={zap(WHATSAPP, mensagem(p))} target="_blank" rel="noreferrer" className="texto mt-2 gap-2 text-verde"><WhatsApp />Abrir no WhatsApp</a>
+    <a href={zap(WHATSAPP, mensagem(p))} target="_blank" rel="noreferrer" className="texto mt-2 gap-2 text-confirma"><WhatsApp />Abrir no WhatsApp</a>
   </article>
 );

@@ -10,7 +10,7 @@ import { useConta } from "./Site.tsx";
 import { Campo, Erro, Foto, Quantidade, Topo, WhatsApp } from "./ui.tsx";
 
 export function Pedido() {
-  const { eu, erroDaConta } = useConta();
+  const { eu, erroDaConta, recarregar } = useConta();
   const { linhas, total } = useCarrinho();
   return (
     <>
@@ -31,7 +31,7 @@ export function Pedido() {
             <p className="mt-5 flex justify-between text-2xl font-semibold"><span>Total</span><span className="tabular-nums">{reais(total)}</span></p>
             <Link to="/cardapio" className="texto mt-2">Escolher mais</Link>
           </section>
-          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, informe seu e-mail e mandamos um código. O que você escolheu continua guardado." /> : erroDaConta ? <Erro>{erroDaConta}</Erro> : <p role="status">Carregando…</p>}
+          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, informe seu e-mail e mandamos um código. O que você escolheu continua guardado." /> : erroDaConta ? <div className="grid justify-items-start gap-4"><Erro>{erroDaConta}</Erro><button type="button" className="vazado" onClick={recarregar}>Tentar de novo</button></div> : <p role="status">Carregando…</p>}
         </div>
       )}
       </div>
@@ -74,7 +74,7 @@ function Fechar({ eu }: { eu: Eu }) {
             {eu.enderecos.length > 0 && (
               <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">
                 {eu.enderecos.map((x) => (
-                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => setEscolhido(x.id)} className="size-5 shrink-0 accent-verde" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
+                  <label key={x.id} className="opcao"><input type="radio" name="endereco" checked={x.id === endereco.id} onChange={() => setEscolhido(x.id)} className="size-5 shrink-0 accent-confirma" /><span><span className="block font-semibold">{linhaDoEndereco(x)}</span><span className="text-base text-cinza">{x.bairro}, {x.cidade}</span></span></label>
                 ))}
               </div>
             )}
@@ -90,6 +90,8 @@ function Fechar({ eu }: { eu: Eu }) {
         {pagamento === "dinheiro" && <Campo nome="Troco para quanto?" value={troco} onChange={(e) => setTroco(e.target.value)} inputMode="decimal" placeholder="Deixe vazio se não precisa" />}
         <p className="text-base text-cinza">Nada é cobrado pelo site. Você acerta direto com a pizzaria.</p>
         <Erro>{erro}</Erro>
+        {/* No aplicativo instalado não há botão de recarregar. */}
+        {erro.includes("Recarregue") && <button type="button" className="vazado" onClick={() => location.reload()}>Atualizar o cardápio</button>}
         {!aberta && <p className="cartao">Estamos fechados. {texto}, e seu pedido fica guardado até lá.{import.meta.env.DEV && " (No teste dá para enviar assim mesmo.)"}</p>}
         <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && !endereco)} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
         <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>

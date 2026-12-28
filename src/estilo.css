@@ -2,42 +2,68 @@
 @import "@fontsource-variable/cormorant-garamond/wght.css";
 @import "@fontsource-variable/figtree/wght.css";
 
-/* As cores são as da logo: vinho pede e adiciona, verde confirma, ouro separa. */
+/* As cores são as da logo: vinho pede e adiciona, verde confirma, ouro separa. Vinho e verde são fundo;
+   em texto e traço usam-se acento e confirma, que clareiam no tema escuro para continuar legíveis. */
 @theme {
   --color-vinho: #850e1c;
   --color-verde: #1b442a;
   --color-ouro: #e8c87d;
   --color-creme: #faf0d2;
   --color-noite: #1c120d;
-  --color-papel: #faf8f4;
-  --color-areia: #f3eee5;
+  --color-papel: #fcf8ee;
+  --color-cartao: #fffefa;
+  --color-areia: #f4ebd6;
+  --color-titulo: #850e1c;
+  --color-acento: #850e1c;
+  --color-confirma: #1b442a;
   --color-tinta: #241611;
   --color-cinza: #6b5a53;
   --color-linha: rgb(36 22 17 / 0.12);
   --font-titulo: "Cormorant Garamond Variable", Georgia, serif;
   --font-sans: "Figtree Variable", system-ui, sans-serif;
 }
+:root[data-theme="dark"] {
+  --color-papel: #17100c;
+  --color-cartao: #231914;
+  --color-areia: #2b2019;
+  --color-titulo: #faf0d2;
+  --color-acento: #e8c87d;
+  --color-confirma: #8fd0a2;
+  --color-tinta: #f7efdf;
+  --color-cinza: #c6b6a7;
+  --color-linha: rgb(250 240 210 / 0.17);
+  color-scheme: dark;
+}
+/* Faixas pintadas com a cor da logo: dentro delas o texto é creme e o destaque é ouro, nos dois temas. */
+.cheio { --color-titulo: var(--color-creme); --color-acento: var(--color-ouro); --color-cinza: rgb(250 240 210 / 0.86); color: var(--color-creme); }
 :root {
   --lg-fill: var(--color-vinho);
   --lg-ring: var(--color-vinho);
   --lg-segment-thumb: var(--color-verde);
-  color-scheme: light;
 }
+:root[data-theme="light"] { color-scheme: light; }
+
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: tema 0.7s cubic-bezier(0.5, 0, 0.2, 1); }
+@keyframes tema { from { clip-path: circle(0 at var(--centro)); } to { clip-path: circle(150vmax at var(--centro)); } }
 
 @layer base {
-  html { scrollbar-width: thin; scrollbar-color: rgb(36 22 17 / 0.3) transparent; }
+  html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-tinta) 35%, transparent) transparent; }
   body { @apply bg-papel font-sans text-[1.0625rem] leading-relaxed text-tinta antialiased; }
-  h1, h2 { @apply font-titulo font-medium text-balance lining-nums; }
+  h1, h2 { @apply text-titulo font-titulo font-medium text-balance lining-nums; }
   h1 { @apply text-[2.75rem] leading-[1.08] sm:text-6xl; }
   h2 { @apply text-4xl leading-[1.12] sm:text-[2.75rem]; }
   h3 { @apply text-lg leading-snug font-semibold; }
   a, button, input { @apply focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ouro; }
   button:not(:disabled) { cursor: pointer; }
   a, button, label { touch-action: manipulation; }
-  ::selection { background: var(--color-ouro); color: var(--color-tinta); }
+  ::selection { background: var(--color-ouro); color: var(--color-noite); }
 }
 
 @layer components {
+  /* O traço com a estrela da faixa da logo, embaixo dos títulos. */
+  .friso::after { content: ""; display: block; width: 8.5rem; height: 0.85rem; margin-top: 0.9rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 16' fill='%23c9a24e'%3E%3Cpath d='M0 7.400h64v1.200H0zM96 7.400h64v1.200H96zM80 0l2.200 5.800L88 8l-5.800 2.200L80 16l-2.200-5.800L72 8l5.800-2.200z'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .friso.text-center::after, .text-center > .friso::after { margin-inline: auto; }
   .botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-vinho px-7 text-center font-semibold text-white; transition: background-color 0.2s, transform 0.25s cubic-bezier(.2, .8, .2, 1); }
   .botao:hover:not(:disabled) { background: #a01425; }
   .botao:active:not(:disabled), .vidro-botao:active { transform: scale(0.97); }
@@ -48,12 +74,12 @@
   .vazado:hover { @apply bg-tinta/6; }
   .vidro-botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full px-7 font-semibold text-white; }
   .vidro-botao { background: rgb(28 18 13 / 0.32); }
-  .borda { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-vinho px-6 text-center font-semibold text-vinho; transition: background-color 0.2s, color 0.2s; }
-  .borda:hover { @apply bg-vinho text-white; }
+  .borda { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-acento px-6 text-center font-semibold text-acento; transition: background-color 0.2s, color 0.2s; }
+  .borda:hover { @apply border-vinho bg-vinho text-white; }
   .texto { @apply inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-4; }
-  .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-white px-3.5 text-base; }
-  .campo:user-invalid { @apply border-vinho; }
-  .cartao { @apply rounded-2xl border border-linha bg-white p-5; }
+  .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-cartao px-3.5 text-base; }
+  .campo:user-invalid { @apply border-acento; }
+  .cartao { @apply rounded-2xl border border-linha bg-cartao p-5; }
   /* Texto sobre foto: a sombra segura a leitura onde a foto clareia. */
   .sobre-foto { text-shadow: 0 1px 14px rgb(0 0 0 / 0.55); }
 }
@@ -62,14 +88,22 @@
 .escolha.escolha { --lg-control-size: 48px; --lg-tab-width: calc(100cqw / var(--lg-tabs)); --lg-segment-label: var(--color-tinta); }
 .escolha.escolha .lg-tab { font-size: 1rem; font-weight: 600; }
 .escolha:not([data-lifted]) .lg-tab.lg-tab[data-selected] { color: white; }
-nav[data-theme] .lg-tab-bar { --lg-field-glass: rgb(250 248 244 / 0.84); --lg-tab-selected: var(--color-vinho); --lg-tab-width: min(88px, calc((100vw - 32px) / 4)); }
-nav[data-theme="dark"] .lg-tab-bar.lg-tab-bar { --lg-field-glass: rgb(28 18 13 / 0.58); --lg-tab-selected: var(--color-ouro); --lg-muted: rgb(255 255 255 / 0.9); }
+.perfil .lg-menu-card.lg-menu-card { width: 226px; font-size: 1rem; }
+.perfil .lg-menu-surface.lg-glass.lg-glass { box-shadow: 0 6px 22px rgb(36 22 17 / 0.2); }
+.perfil .lg-menu-item.lg-menu-item { min-height: 46px; font-weight: 500; }
+.perfil .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(252 248 238 / 0.94); }
+[data-theme="dark"] .perfil .lg-menu-surface.lg-glass.lg-glass { --lg-glass: rgb(35 25 20 / 0.94); }
+.ajuda .lg-dialog-card.lg-dialog-card { width: min(23rem, calc(100vw - 2rem)); }
+.ajuda .lg-dialog-card .lg-dialog-title { font: 500 1.75rem/1.15 var(--font-titulo); }
+.ajuda .lg-dialog-card .lg-dialog-description { font-size: 1.0625rem; line-height: 1.5; }
+nav[data-theme] .lg-tab-bar { --lg-field-glass: rgb(252 248 238 / 0.86); --lg-tab-selected: var(--color-vinho); --lg-tab-width: min(112px, calc((100vw - 32px) / 3)); }
+nav[data-theme="dark"] .lg-tab-bar.lg-tab-bar { --lg-field-glass: rgb(28 18 13 / 0.7); --lg-tab-selected: var(--color-ouro); --lg-muted: rgb(255 255 255 / 0.9); }
 /* Onde há leitura é papel: o vidro quase opaco não deixa o que está atrás sujar o texto. */
 .lg-glass.carrinho.carrinho { background-color: rgb(133 14 28 / 0.92); box-shadow: 0 10px 28px rgb(36 22 17 / 0.32); }
-.lg-glass.topo.topo { --lg-glass: rgb(250 248 244 / 0.86); }
-dialog .lg-sheet-panel.lg-glass { --lg-glass: rgb(250 248 244 / 0.95); }
+.lg-glass.topo.topo { --lg-glass: color-mix(in srgb, var(--color-papel) 88%, transparent); }
+dialog .lg-sheet-panel.lg-glass { --lg-glass: color-mix(in srgb, var(--color-papel) 96%, transparent); }
 /* Com o teclado do celular aberto, o menu subiria para cima do campo que está sendo preenchido. */
 @media (width < 48rem) { :root:has(main input:not([type="radio"]):focus) nav { visibility: hidden; } }
 
 /* As opções com rádio: a escolhida ganha a cor da faixa da logo. */
-.opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-white p-4 transition-colors has-checked:border-verde has-checked:bg-verde/7; }
+.opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-cartao p-4 transition-colors has-checked:border-confirma has-checked:bg-confirma/8; }

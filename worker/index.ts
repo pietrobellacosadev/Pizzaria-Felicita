@@ -57,7 +57,7 @@ app.post("/api/codigo", async (c) => {
   const db = c.env.DB;
   const email = texto((await corpo(c)).email, "o e-mail", 200, true).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) falha(400, "Confira o e-mail.");
-  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  const ip = (c.req.header("cf-connecting-ip") ?? "local").split("::")[0].split(":").slice(0, 4).join(":"); // IPv6 conta por rede: uma conexão só tem endereços sem fim
   const pedido = crypto.randomUUID();
   const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   await db.prepare("DELETE FROM codigos WHERE criado_em < ?").bind(Date.now() - 86_400_000).run();
@@ -77,7 +77,7 @@ app.post("/api/codigo", async (c) => {
   }).catch((e) => new Response(String(e), { status: 503 }));
   if (!r.ok) {
     console.error("Resend", r.status, await r.text());
-    await db.prepare("DELETE FROM codigos WHERE pedido = ?").bind(pedido).run(); // não saiu: não gasta o limite da pessoa
+    if (r.status !== 422) await db.prepare("DELETE FROM codigos WHERE pedido = ?").bind(pedido).run(); // não saiu: não gasta o limite, a não ser que o endereço seja inválido
     falha(503, "Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos ou peça pelo WhatsApp.");
   }
   return c.json({ pedido });

@@ -6,7 +6,7 @@ export const foto = (id: string, largura = 800, altura = 600, x = 0.5, y = 0.5, 
   `https://images.unsplash.com/photo-${id}?auto=format&q=70&w=${largura}&h=${altura}&fit=crop&crop=focalpoint&fp-x=${x}&fp-y=${y}&fp-z=${z}`;
 
 // EXEMPLO: sabores, descrições e preços (em centavos) ainda não são os da pizzaria. Trocar antes de publicar.
-// O `id` não pode mudar depois: é ele que fica no carrinho dos clientes.
+// O `id` não pode repetir nem mudar depois: é ele que fica no carrinho dos clientes.
 export const SECOES: { nome: string; itens: Item[] }[] = [
   {
     nome: "Pizzas",

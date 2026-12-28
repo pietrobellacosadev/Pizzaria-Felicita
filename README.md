@@ -30,5 +30,6 @@ Abre em http://localhost:5176. No computador o código de entrada aparece na tel
 1. Trocar o cardápio de exemplo (sabores, preços e fotos) pelo da pizzaria.
 2. Completar o número no endereço, em `compartilhado/loja.ts`.
 3. Criar o banco com `npx wrangler d1 create pizzaria-felicita` e pôr o id em `wrangler.jsonc`.
-4. Ter um domínio verificado no Resend, pôr o remetente em `wrangler.jsonc` e a chave com `npx wrangler secret put RESEND_SEGREDO`.
-5. `npm run deploy`.
+4. Ter um domínio verificado no Resend, pôr o remetente em `wrangler.jsonc` e a chave com `npx wrangler secret put RESEND_SEGREDO`. O plano grátis manda 100 e-mails por dia, e o site para em 90: antes de divulgar, subir o plano e o limite em `worker/index.ts`.
+5. Pôr o endereço completo do site na imagem de compartilhamento (`og:image`), em `index.html`: `https://DOMINIO/marca/compartilhar.jpg`.
+6. `npm run deploy`.

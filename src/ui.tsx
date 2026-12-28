@@ -3,7 +3,6 @@ import * as m from "motion/react-m";
 import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useState } from "react";
 import { WHATSAPP } from "../compartilhado/loja.ts";
 import { zap } from "./api.ts";
-import { instalar, iphoneSemAplicativo, useConvite } from "./aplicativo.ts";
 
 const TRACOS = {
   inicio: "M3 9.500 10 3.500l7 6V17h-4.500v-4.500h-5V17H3z",
@@ -18,6 +17,8 @@ const TRACOS = {
   local: "M10 17.500s5.500-4.700 5.500-9.200a5.500 5.500 0 0 0-11 0c0 4.500 5.500 9.200 5.500 9.200zM10 10.200a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   cartao: "M2.500 5h15v10h-15zM2.500 8.500h15M5.500 12h3",
   casa: "M3 9.500 10 3.500l7 6V17H3zM10 14.500s2.500-1.500 2.500-3.200a1.300 1.300 0 0 0-2.500-.5 1.300 1.300 0 0 0-2.500.5c0 1.700 2.500 3.200 2.500 3.200z",
+  lua: "M16.500 11.800A7 7 0 0 1 8.200 3.500a7 7 0 1 0 8.300 8.300z",
+  sol: "M10 13.300a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600zM10 2v1.500M10 16.500V18M2 10h1.500M16.500 10H18M4.300 4.300l1.100 1.100M14.600 14.600l1.100 1.100M4.300 15.700l1.100-1.100M14.600 5.400l1.100-1.100",
   baixar: "M10 3v9.500M6 9l4 4 4-4M4 16.500h12",
 };
 export const Icone = ({ nome, className = "size-5" }: { nome: keyof typeof TRACOS; className?: string }) => (
@@ -58,9 +59,3 @@ export const Erro = ({ children }: { children?: ReactNode }) => (children ? <p r
 export const Campo = ({ nome, className = "", ...resto }: { nome: string } & InputHTMLAttributes<HTMLInputElement>) => (
   <label className={`grid content-start gap-1.5 ${className}`}><span className="text-base font-medium">{nome}</span><input className="campo" {...resto} /></label>
 );
-
-/** Aparece só onde ainda dá para instalar. */
-export function Instalar({ className }: { className: string }) {
-  if (useConvite()) return <button type="button" className={className} onClick={instalar}><Icone nome="baixar" />Instalar o aplicativo</button>;
-  return iphoneSemAplicativo ? <p className="max-w-sm text-base">Para ter o aplicativo no iPhone, toque em <strong>Compartilhar</strong> e em <strong>Adicionar à Tela de Início</strong>.</p> : null;
-}

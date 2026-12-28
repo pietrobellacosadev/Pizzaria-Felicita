@@ -12,5 +12,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) addEventListener("load
 
 export const useConvite = () => useSyncExternalStore((f) => (ouvintes.add(f), () => void ouvintes.delete(f)), () => convite);
 export const instalar = () => convite?.prompt().finally(() => guarda(null)); // cada convite vale uma vez
-/** O iPhone não tem convite: a pessoa instala pelo botão Compartilhar. */
-export const iphoneSemAplicativo = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
+export const jaInstalado = matchMedia("(display-mode: standalone)").matches;
+/** Sem convite do navegador (o iPhone nunca dá), a pessoa instala pelo menu dele. */
+export const comoInstalar = /iPhone|iPad/.test(navigator.userAgent) ? "Toque em Compartilhar e depois em Adicionar à Tela de Início." : "Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.";

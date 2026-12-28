@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeEach, mock, test } from "node:test";
 import { ITENS } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
-import { mensagem, type Pedido } from "../compartilhado/pedido.ts";
+import { mensagem, type Pedido, reais } from "../compartilhado/pedido.ts";
 import servidor from "../worker/index.ts";
 
 const SABADO = Date.parse("2027-01-02T19:30:00-03:00"), SEGUNDA = Date.parse("2027-01-04T19:30:00-03:00");
@@ -29,10 +29,10 @@ function pizzaria() {
     };
   };
   const DB = { prepare: (q: string) => roda(q), batch: async (l: any[]) => { const r = []; for (const x of l) r.push(await x.all()); return r; } };
-  const pessoa = () => {
+  const pessoa = (ip = "local") => {
     let biscoito = "";
     return async (metodo: string, rota: string, corpo?: unknown) => {
-      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", cookie: biscoito }, body: corpo && JSON.stringify(corpo) }, { DB, REMETENTE: "x" } as any);
+      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: biscoito }, body: corpo && JSON.stringify(corpo) }, { DB, REMETENTE: "x" } as any);
       biscoito = r.headers.get("set-cookie")?.split(";")[0] ?? biscoito;
       return { status: r.status, d: (await r.json()) as any };
     };
@@ -106,9 +106,19 @@ test("pedido usa o preço do servidor, guarda o histórico e monta a mensagem", 
   assert.equal(status, 201);
   assert.deepEqual((await f("GET", "/pedidos")).d, [d]);
   assert.equal(mensagem(d as Pedido), [
-    "*Pedido nº 1*", "", "2x Margherita: R$ 104,00", "   Obs.: sem cebola", "", "*Total: R$ 104,00* + taxa de entrega", "Pagamento: Dinheiro, troco para R$ 200,00", "",
+    "*Pedido nº 1*", "", `2x ${PIZZA.nome}: ${reais(PIZZA.preco * 2)}`, "   Obs.: sem cebola", "", `*Total: ${reais(PIZZA.preco * 2)}* + taxa de entrega`, "Pagamento: Dinheiro, troco para R$ 200,00", "",
     "*Entregar em:* Rua A, 10, Centro, Santa Bárbara d'Oeste, CEP 13450-000", "Nome: Ana Lima", "Telefone: (19) 91234-5678",
   ].join("\n"));
+});
+
+test("cada item tem um id só dele", () => assert.equal(new Set(ITENS.map((i) => i.id)).size, ITENS.length));
+
+test("uma rede IPv6 sozinha não esgota os códigos dos outros", async () => {
+  const loja = pizzaria();
+  const de = async (ip: string, i: number) => (await loja.pessoa(ip)("POST", "/codigo", { email: `p${i}@x.com` })).status;
+  for (let i = 0; i < 20; i++) assert.equal(await de(`2001:db8:1:2::${i + 1}`, i), 200);
+  assert.equal(await de("2001:db8:1:2:9:9:9:9", 20), 429);
+  assert.equal(await de("2001:db8:1:3::1", 21), 200);
 });
 
 test("pedido inválido, fora do horário ou sem conta é recusado", async () => {

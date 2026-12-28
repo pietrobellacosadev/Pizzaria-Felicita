@@ -2,19 +2,19 @@ import { useInView, useReducedMotion, useScroll, useTransform } from "motion/rea
 import * as m from "motion/react-m";
 import { type ComponentProps, useRef } from "react";
 import { Link } from "react-router";
-import { foto, ITENS } from "../compartilhado/cardapio.ts";
+import { foto, SECOES } from "../compartilhado/cardapio.ts";
 import { ENDERECO, HORARIO, LUGAR, SEMANA, situacao } from "../compartilhado/loja.ts";
 import { Prato } from "./Cardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
 import { BotaoVidro, Foto, Icone, linkZap, WhatsApp } from "./ui.tsx";
 
 const CAPA = "1762922425256-621f056e1ebb";
-const DESTAQUES = ["margherita", "calabresa", "espinafre"].map((id) => ITENS.find((i) => i.id === id)!);
+const DESTAQUES = SECOES[0].itens.slice(0, 3);
 type NomeDoIcone = ComponentProps<typeof Icone>["nome"];
 const FATOS: [NomeDoIcone, string][] = [["casa", "Entrega na sua casa"], ["sacola", "Ou retirada no local"], ["relogio", `${HORARIO.dias}, ${HORARIO.horas}`], ["cartao", "Pix, cartão ou dinheiro"]];
 const PASSOS: [NomeDoIcone, string, string][] = [["pizza", "Escolha as pizzas", "Monte o pedido pelo cardápio e deixe uma observação se precisar."], ["local", "Entrega ou retirada", "Diga o endereço da entrega ou avise que vem buscar."], ["sacola", "Confirme no WhatsApp", "A mensagem vai pronta. Você só toca em enviar."]];
 const aparece = (i = 0) => ({ initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.2 }, transition: { duration: 0.7, delay: i * 0.1 } });
-const Redondo = ({ nome }: { nome: NomeDoIcone }) => <span className="grid size-11 shrink-0 place-items-center rounded-full bg-vinho/8 text-vinho"><Icone nome={nome} /></span>;
+const Redondo = ({ nome }: { nome: NomeDoIcone }) => <span className="grid size-11 shrink-0 place-items-center rounded-full bg-acento/12 text-acento"><Icone nome={nome} /></span>;
 
 export function Inicio() {
   const { aberta, texto } = situacao();
@@ -48,7 +48,7 @@ export function Inicio() {
       <section className="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-9 px-4 py-20 md:grid-cols-2 md:px-8 md:py-28">
         <m.div {...aparece()} className="aspect-4/3 overflow-hidden rounded-2xl"><Foto src={foto("1573821663912-569905455b1c", 1100, 825)} /></m.div>
         <m.div {...aparece(1)}>
-          <h2>Do forno para a sua mesa</h2>
+          <h2 className="friso">Do forno para a sua mesa</h2>
           <p className="mt-5 max-w-prose text-cinza">Na Felicità a pizza vai até você. Escolha os sabores pelo site, receba em casa ou passe para retirar, e acerte o pagamento direto com a gente.</p>
           <ul className="mt-8 grid gap-x-6 gap-y-5 lg:grid-cols-2">{FATOS.map(([icone, frase]) => <li key={frase} className="flex items-center gap-3.5 leading-snug"><Redondo nome={icone} />{frase}</li>)}</ul>
           <Link to="/cardapio" className="borda mt-9">Ver cardápio</Link>
@@ -59,20 +59,20 @@ export function Inicio() {
         <div className="absolute inset-0"><Foto src={foto("1520201163981-8cc95007dd2a", 1920, 1100)} className="max-md:object-[62%_50%]" /></div>
         <div aria-hidden className="absolute inset-0 bg-linear-to-t from-noite/90 via-noite/35 to-transparent md:bg-linear-to-r md:from-noite/90 md:via-noite/50" />
         <m.div {...aparece()} className="relative mx-auto w-full max-w-6xl px-4 py-12 md:px-8">
-          <h2 className="max-w-md text-5xl! md:text-7xl!">Hoje pede pizza</h2>
+          <h2 className="max-w-md text-white text-5xl! md:text-7xl!">Hoje pede pizza</h2>
           <p className="mt-4 max-w-sm text-lg">Aberto de sexta a domingo, {HORARIO.horas}.</p>
           <Link to="/cardapio" className="botao mt-7 bg-white! text-vinho!">Escolher a minha</Link>
         </m.div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-20 md:px-8 md:py-28">
-        <div className="text-center"><h2>Destaques do cardápio</h2><p className="mt-3 text-cinza">Três sabores para começar</p></div>
+        <div className="text-center"><h2 className="friso">Destaques do cardápio</h2><p className="mt-3 text-cinza">Três sabores para começar</p></div>
         <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7 sm:max-lg:[&>:last-child]:hidden">{DESTAQUES.map((i) => <Prato key={i.id} item={i} />)}</ul>
         <div className="mt-10 text-center"><Link to="/cardapio" className="borda">Ver cardápio completo</Link></div>
       </section>
 
-      <section className="bg-areia px-4 py-20 md:px-8 md:py-24">
-        <h2 className="text-center">Como pedir</h2>
+      <section className="cheio bg-vinho px-4 py-20 md:px-8 md:py-24">
+        <h2 className="friso text-center">Como pedir</h2>
         <ol className="mx-auto mt-10 grid max-w-5xl gap-10 md:mt-12 md:grid-cols-3">
           {PASSOS.map(([icone, titulo, frase], i) => <m.li key={titulo} {...aparece(i)} className="grid justify-items-center text-center"><Redondo nome={icone} /><h3 className="mt-4">{titulo}</h3><p className="mt-1.5 max-w-xs text-balance text-cinza">{frase}</p></m.li>)}
         </ol>
@@ -80,7 +80,7 @@ export function Inicio() {
 
       <section id="onde" className="mx-auto grid max-w-6xl gap-x-16 md:scroll-mt-10 gap-y-10 px-4 py-20 md:grid-cols-2 md:px-8 md:py-28">
         <m.div {...aparece()}>
-          <h2>Delivery e retirada</h2>
+          <h2 className="friso">Delivery e retirada</h2>
           <p className="mt-5 text-cinza">Entregamos na sua casa, e a taxa é combinada pelo WhatsApp conforme o endereço. Se preferir buscar, estamos aqui:</p>
           <p className="mt-4 text-lg font-semibold text-balance">{ENDERECO}</p>
           <table className="mt-7 w-full text-left tabular-nums"><caption className="sr-only">Horário de funcionamento</caption><tbody>{SEMANA.map(([dia, horas]) => <tr key={dia} className="border-b border-linha"><th scope="row" className="py-3 font-normal">{dia}</th><td className={`py-3 text-right ${horas === "Fechado" ? "text-cinza" : "font-semibold"}`}>{horas}</td></tr>)}</tbody></table>
