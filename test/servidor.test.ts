@@ -9,8 +9,8 @@ import servidor from "../worker/index.ts";
 
 const SABADO = Date.parse("2027-01-02T19:30:00-03:00"), SEGUNDA = Date.parse("2027-01-04T19:30:00-03:00");
 mock.timers.enable({ apis: ["Date"], now: SABADO });
-let codigo = "", emailCai = false;
-mock.method(globalThis, "fetch", async (_: string, o: { body: string }) => ((codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
+let codigo = "", carta: { html: string; text: string }, emailCai = false;
+mock.method(globalThis, "fetch", async (_: string, o: { body: string }) => ((carta = JSON.parse(o.body)), (codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
 mock.method(console, "error", () => {});
 beforeEach(() => ((emailCai = false), mock.timers.setTime(SABADO)));
 
@@ -63,6 +63,7 @@ test("a pizzaria abre de sexta a domingo, das 18h às 22h de Brasília", () => {
 test("código errado não entra, acaba em 5 tentativas e vence em 10 minutos", async () => {
   const f = pizzaria().pessoa();
   let { pedido } = (await f("POST", "/codigo", { email: "ana@x.com" })).d;
+  assert.ok(carta.html.includes(codigo) && carta.html.includes("http://x/marca/email.png") && carta.text.includes(codigo));
   const errado = codigo === "000000" ? "111111" : "000000";
   for (let i = 0; i < 5; i++) assert.equal((await f("POST", "/entrar", { pedido, codigo: errado })).status, 400);
   assert.equal((await f("POST", "/entrar", { pedido, codigo })).status, 400);

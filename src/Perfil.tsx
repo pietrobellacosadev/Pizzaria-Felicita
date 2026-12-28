@@ -1,22 +1,21 @@
 import { Dialog, SegmentedControl } from "glisse";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, useIsPresent } from "motion/react";
 import * as m from "motion/react-m";
-import { type ChangeEvent, type FormEvent, useEffect, useState, useLayoutEffect, useRef } from "react";
+import { type ChangeEvent, type FormEvent, type ReactNode, type Ref, useEffect, useState, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
-import { foto } from "../compartilhado/cardapio.ts";
 import { WHATSAPP } from "../compartilhado/loja.ts";
 import { formaDePagar, mensagem, type Pedido, reais, telefone } from "../compartilhado/pedido.ts";
-import { api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
+import { ACESSO, api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, Falha, Foto, Topo, WhatsApp } from "./ui.tsx";
+import { Campo, CHEGA, Enviar, Erro, Estica, Falha, FotoDaCapa, MOLA, rolagem, Surge, Topo, WhatsApp } from "./ui.tsx";
 
 export const linhaDoEndereco = (e: Endereco) => [e.rua, e.numero, e.complemento].filter(Boolean).join(", ");
 const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)));
 
-const CamposDaPessoa = ({ eu }: { eu: { nome?: string; telefone?: string } }) => (
-  <div className="grid gap-4 sm:grid-cols-2">
-    <Campo nome="Nome" name="nome" defaultValue={eu.nome} required maxLength={80} autoComplete="name" />
-    <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu.telefone && telefone(eu.telefone)} required type="tel" pattern="(\D*\d){10,13}\D*" title="Coloque o DDD e o número." maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
+const CamposDaPessoa = ({ eu, autoFocus }: { eu: { nome?: string; telefone?: string }; autoFocus?: boolean }) => (
+  <div className="grid gap-4">
+    <Campo autoFocus={autoFocus} nome="Nome" name="nome" defaultValue={eu.nome} required maxLength={80} autoComplete="name" />
+    <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu.telefone && telefone(eu.telefone)} required type="tel" pattern="\D*((5\D*5|0)\D*)?(\d\D*){10,11}" title="Coloque o DDD e o número." maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
   </div>
 );
 
@@ -30,7 +29,7 @@ const buscaCep = (cep: string): Promise<{ rua: string; bairro: string; cidade: s
   );
 
 /** Com o CEP completo, rua, bairro e cidade se preenchem. Se não der, a pessoa digita. */
-function CamposDoEndereco({ e }: { e?: Partial<Endereco> }) {
+function CamposDoEndereco({ e, autoFocus }: { e?: Partial<Endereco>; autoFocus?: boolean }) {
   const [aviso, setAviso] = useState("");
   const aoDigitar = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     // No meio do número o cursor pularia para o fim.
@@ -46,17 +45,17 @@ function CamposDoEndereco({ e }: { e?: Partial<Endereco> }) {
     if (document.activeElement === target) ["rua", "bairro", "numero"].map(campo).find((c) => !c.value || c.name === "numero")!.focus();
   };
   return (
-  <div className="grid grid-cols-6 gap-4">
-    <div className="col-span-6 grid grid-cols-2 items-end gap-x-4 sm:col-span-2 sm:grid-cols-1 sm:content-start">
-      <Campo nome="CEP" name="cep" defaultValue={comTraco(e?.cep)} onChange={aoDigitar} required inputMode="numeric" pattern="\d{5}-?\d{3}" title="São 8 números." autoComplete="postal-code" placeholder="00000-000" />
-      <p role="status" className="self-center text-base leading-tight text-cinza max-sm:pt-8 sm:not-empty:mt-1.5">{aviso}</p>
+  <div className="@container"><div className="grid grid-cols-6 gap-4">
+    <div className="col-span-6 grid grid-cols-2 items-end gap-x-2 @lg:col-span-2 @lg:grid-cols-1 @lg:content-start">
+      <Campo autoFocus={autoFocus} nome="CEP" name="cep" defaultValue={comTraco(e?.cep)} onChange={aoDigitar} required inputMode="numeric" pattern="\d{5}-?\d{3}" title="São 8 números." autoComplete="postal-code" placeholder="00000-000" />
+      <p role="status" className="self-center text-base leading-tight text-cinza @max-lg:pt-8 @lg:not-empty:mt-1.5">{aviso}</p>
     </div>
-    <Campo className="col-span-6 sm:col-span-4" nome="Rua" name="rua" defaultValue={e?.rua} required maxLength={120} autoComplete="address-line1" />
-    <Campo className="col-span-2" nome="Número" name="numero" defaultValue={e?.numero} required maxLength={20} />
-    <Campo className="col-span-4" nome="Complemento" name="complemento" defaultValue={e?.complemento} maxLength={80} placeholder="Opcional" autoComplete="address-line2" />
-    <Campo className="col-span-6 sm:col-span-3" nome="Bairro" name="bairro" defaultValue={e?.bairro} required maxLength={80} autoComplete="address-level3" />
-    <Campo className="col-span-6 sm:col-span-3" nome="Cidade" name="cidade" defaultValue={e?.cidade} required maxLength={80} autoComplete="address-level2" />
-  </div>
+    <Campo className="col-span-6 @lg:col-span-4" nome="Rua" name="rua" defaultValue={e?.rua} required maxLength={120} autoComplete="address-line1" />
+    <Campo className="col-span-6 @min-[14rem]:col-span-2" nome="Número" name="numero" defaultValue={e?.numero} required maxLength={20} />
+    <Campo className="col-span-6 @min-[14rem]:col-span-4" nome="Complemento" name="complemento" defaultValue={e?.complemento} maxLength={80} placeholder="Opcional" autoComplete="address-line2" />
+    <Campo className="col-span-6 @xs:col-span-3" nome="Bairro" name="bairro" defaultValue={e?.bairro} required maxLength={80} autoComplete="address-level3" />
+    <Campo className="col-span-6 @xs:col-span-3" nome="Cidade" name="cidade" defaultValue={e?.cidade} required maxLength={80} autoComplete="address-level2" />
+  </div></div>
   );
 }
 
@@ -76,15 +75,14 @@ export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar
     <form className="cartao grid gap-4" onSubmit={salvar}>
       <CamposDoEndereco e={e} />
       <Erro>{erro}</Erro>
-      <div className="flex flex-wrap gap-3"><button type="submit" disabled={ocupado} className="botao min-h-12!">Salvar endereço</button>{aoVoltar && <button type="button" className="vazado" onClick={aoVoltar}>Voltar</button>}</div>
+      <div className="flex flex-wrap gap-3"><Enviar ocupado={ocupado} className="min-h-12!">Salvar endereço</Enviar>{aoVoltar && <button type="button" className="vazado" onClick={aoVoltar}>Voltar</button>}</div>
     </form>
   );
 }
 
-/** O acesso em andamento fica nesta aba por 10 minutos, o prazo do código: sair para ler o e-mail não pode custar outro. */
-const ACESSO = "felicita:acesso";
-type Passo = "dados" | "codigo" | "cadastro";
-type Acesso = { modo: string; passo: Passo; dados: Record<string, string>; envio: { pedido: string; codigo?: string }; ate: number };
+/** O acesso em andamento fica nesta aba por um tempo: sair para ler o e-mail não pode custar outro código nem o que já foi digitado. */
+type Passo = "dados" | "endereco" | "codigo" | "pessoa";
+type Acesso = { modo: string; passo: Passo; dados: Record<string, string>; envio: { pedido: string; codigo?: string; confirmado?: boolean }; ate: number };
 function acessoAberto(): Acesso | null {
   try {
     const a = JSON.parse(sessionStorage.getItem(ACESSO)!) as Acesso | null;
@@ -94,7 +92,34 @@ function acessoAberto(): Acesso | null {
   }
 }
 
-/** Entrar pede só o e-mail. Criar conta pede tudo antes. Nos dois, um código confirma que o e-mail é da pessoa. */
+/** Um campo só, invisível por cima de seis casas: assim colar e o preenchimento do celular funcionam. Completo, envia sozinho. O cursor nunca fica no meio, porque as casas não mostram onde ele está. */
+function CampoDoCodigo({ erro, ocupado }: { erro: string; ocupado: boolean }) {
+  const [codigo, setCodigo] = useState("");
+  const campo = useRef<HTMLInputElement>(null);
+  useEffect(() => void (erro && campo.current!.select()), [erro]); // o próximo número digitado já substitui o código recusado
+  const aoDigitar = ({ target }: ChangeEvent<HTMLInputElement>) => {
+    target.value = target.value.replace(/\D/g, "").slice(0, 6);
+    setCodigo(target.value);
+    if (target.value.length === 6 && target.value !== codigo) target.form!.requestSubmit();
+  };
+  return (
+    <label className="group grid gap-2">
+      <span className="text-base font-medium">Código de 6 números</span>
+      <span className={`relative grid grid-cols-6 gap-2 sm:gap-2.5 ${erro ? "treme" : ""}`}>
+        {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden className={`casa ${erro ? "border-acento" : ""} ${i === Math.min(codigo.length, 5) ? "group-focus-within:border-acento group-focus-within:ring-2 group-focus-within:ring-acento/30" : ""}`}>{codigo[i] && <span className="digito">{codigo[i]}</span>}</span>)}
+        <input ref={campo} className="absolute inset-0 size-full cursor-text text-base opacity-0" name="codigo" value={codigo} onChange={aoDigitar} onSelect={({ currentTarget: c }) => c.selectionStart === c.selectionEnd && c.setSelectionRange(codigo.length === 6 ? 0 : 6, 6)} readOnly={ocupado} required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="São 6 números." />
+      </span>
+    </label>
+  );
+}
+
+/** Uma etapa sai para um lado e a outra entra pelo outro. A que está saindo fica desligada: seus campos não entram no envio. */
+const LADO = 44;
+const Etapa = ({ ref, rumo, children }: { ref?: Ref<HTMLFieldSetElement>; rumo: number; children: ReactNode }) => (
+  <m.fieldset ref={ref} disabled={!useIsPresent()} custom={rumo} variants={{ vem: (r: number) => ({ opacity: 0, x: r * LADO }), fica: { opacity: 1, x: 0 }, vai: (r: number) => ({ opacity: 0, x: -r * LADO }) }} initial="vem" animate="fica" exit="vai" transition={{ ...MOLA, opacity: { duration: 0.22 } }} className="grid w-full min-w-0 grid-cols-1 gap-5">{children}</m.fieldset>
+);
+
+/** Entrar pede só o e-mail. Criar conta pede os dados em etapas curtas. Nos dois, um código confirma que o e-mail é da pessoa. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
   const { recarregar, erroDaConta } = useConta();
   const { ocupado, erro, setErro, executar } = useAcao();
@@ -104,6 +129,8 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   const [dados, setDados] = useState(antes?.dados ?? {}); // o que já foi digitado, para não pedir duas vezes
   const [envio, setEnvio] = useState<Acesso["envio"]>(antes?.envio ?? { pedido: "" });
   const [ate, setAte] = useState(antes?.ate ?? 0);
+  const [aviso, setAviso] = useState("");
+  const [rumo, setRumo] = useState(1); // 1 avança, -1 volta
   useEffect(() => {
     try {
       if (passo === "dados") sessionStorage.removeItem(ACESSO);
@@ -112,18 +139,24 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   }, [modo, passo, dados, envio, ate]);
   // A sessão pode ter aberto numa tentativa cuja resposta se perdeu: relê a conta antes de mostrar a recusa.
   const confere = async (e: unknown): Promise<never> => { await recarregar(); throw e; };
-  const cria = modo === "criar";
+  const cria = modo === "criar", { pedido, confirmado } = envio;
+  const manda = async (email: string) => (setEnvio(await api("/codigo", { email })), setAte(Date.now() + 600_000), setPasso("codigo"));
+  /** O código já foi gasto e vale mais uma hora para terminar o cadastro. */
+  const completa = () => (setEnvio({ pedido, confirmado: true }), setAte(Date.now() + 3_600_000), setPasso("pessoa"));
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     const d = { ...dados, ...(campos(e) as Record<string, string>) };
     setDados(d);
+    setAviso("");
+    setRumo(1);
     executar(async () => {
-      if (passo === "dados") return setEnvio(await api("/codigo", { email: d.email })), setAte(Date.now() + 600_000), setPasso("codigo");
-      const { pedido } = envio;
-      if (passo === "cadastro") await api("/cadastro", { ...d, pedido }).catch(confere);
+      if (passo === "dados" && cria) setAte(Date.now() + 3_600_000);
+      if (passo === "pessoa" || (passo === "dados" && cria)) return setPasso("endereco");
+      if (passo === "dados" || (passo === "endereco" && !confirmado)) return manda(d.email);
+      if (passo === "endereco") await api("/cadastro", { ...d, pedido }).catch(confere);
       else if ((await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido }).catch(confere)).cadastro) {
-        // Quem pediu para entrar ainda não tem conta; quem está criando só volta aqui se algum dado for recusado, porque o código já foi gasto.
-        if (!cria) return setPasso("cadastro");
-        await api("/cadastro", { ...d, pedido }).catch((e) => (setPasso("cadastro"), confere(e)));
+        // Quem pediu para entrar ainda não tem conta; quem está criando só volta se algum dado for recusado.
+        if (!cria) return completa();
+        await api("/cadastro", { ...d, pedido }).catch((e) => (completa(), confere(e)));
       }
       // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar. O código já foi gasto, então um dado recusado avisa, mas não barra a entrada.
       else if (cria) try {
@@ -133,47 +166,87 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
       } catch (e) {
         alert(`Você já tinha conta e entrou, mas os dados novos não foram guardados. ${(e as Error).message}`);
       }
-      mostra();
+      mostra("instant");
       await recarregar();
-      sessionStorage.removeItem(ACESSO);
     });
   };
   // Um formulário comprido dá lugar a outro curto: sem isto a tela ficaria parada no rodapé.
   const caixa = useRef<HTMLDivElement>(null);
-  const mostra = () => caixa.current!.getBoundingClientRect().top < 0 && caixa.current!.scrollIntoView();
-  useLayoutEffect(() => void mostra(), [passo]);
-  const troca = (v: string) => {
+  const mostra = (behavior: ScrollBehavior) => caixa.current && caixa.current.getBoundingClientRect().top < 0 && caixa.current.scrollIntoView({ behavior });
+  useLayoutEffect(() => void mostra(rolagem()), [passo]);
+  /** Muda de tela sem perder o que está digitado nesta. */
+  const vai = (novo: Passo, outroModo = modo) => {
     setDados({ ...dados, ...(Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>) });
     setErro("");
-    setModo(v);
+    setAviso("");
+    setRumo(passo === "dados" && outroModo === "criar" ? 1 : -1);
+    setModo(outroModo);
+    setPasso(novo);
+    if (novo === "dados") setEnvio({ pedido: "" });
   };
-  const volta = () => (setErro(""), setPasso("dados"));
-  const titulo = passo === "codigo" ? "Confira seu e-mail" : passo === "cadastro" ? "Falta só o cadastro" : cria ? "Crie sua conta" : "Entre na sua conta";
-  const ficha = <><CamposDaPessoa eu={dados} /><h3 className="mt-2">Endereço de entrega</h3><CamposDoEndereco e={dados} /><p className="text-base text-cinza">Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p></>;
+  const etapas: Passo[] = confirmado ? ["pessoa", "endereco"] : cria ? ["dados", "endereco", "codigo"] : [];
+  const etapa = etapas.indexOf(passo) + 1;
+  const email = <strong className="block font-semibold wrap-anywhere text-tinta">{dados.email}</strong>;
+  const [titulo, texto, botao] = {
+    dados: cria ? ["Crie sua conta", "É uma vez só, sem senha para decorar.", "Continuar"] : ["Entre na sua conta", frase, "Receber código"],
+    pessoa: ["Falta pouco", <>Ainda não há conta com {email} Complete seus dados para criar.</>, "Continuar"],
+    endereco: ["Onde entregamos?", "Digite o CEP, e a rua aparece sozinha.", confirmado ? "Criar conta" : "Continuar"],
+    codigo: ["Confira seu e-mail", <>Mandamos um código para {email} Olhe também no spam.</>, cria ? "Criar conta" : "Entrar"],
+  }[passo];
   return (
-    <div ref={caixa} className="@container grid w-full max-w-lg scroll-mt-24 gap-6">
-      {passo === "dados" && <SegmentedControl aria-label="Entrar ou criar conta" className="escolha" value={modo} onValueChange={troca} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} />}
-      <AnimatePresence mode="wait" initial={false}>
-        <m.form key={passo + modo} onSubmit={enviar} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.25 }} className="grid gap-5">
-          <div>
-            <Titulo className="text-[2.75rem]! leading-none!">{titulo}</Titulo>
-            <p className="mt-3">{passo === "codigo" ? <>Mandamos um código para <strong className="wrap-anywhere">{dados.email}</strong>. Olhe também no spam.</>
-              : passo === "cadastro" ? <>Ainda não há conta com <strong className="wrap-anywhere">{dados.email}</strong>. Complete os dados para criar.</>
-              : cria ? "É uma vez só, sem senha para decorar." : frase}</p>
+    <div ref={caixa} className="w-full max-w-md scroll-mt-24 rounded-3xl border border-linha bg-cartao p-5 text-tinta min-[400px]:p-6 sm:p-9">
+      <div className="@container">
+        <Surge se={passo === "dados"}><div className="pb-7"><SegmentedControl aria-label="Entrar ou criar conta" className="escolha" inert={ocupado} value={modo} onValueChange={(v) => vai("dados", v)} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} /></div></Surge>
+        <Surge se={etapa}>
+          <div className="pb-4 text-center">
+            <p className="text-base text-cinza">Etapa {etapa || 1} de {etapas.length || 3}</p>
+            <div aria-hidden className="mx-auto mt-2 flex max-w-40 gap-1.5">{etapas.map((x, i) => <span key={x} className="h-1 flex-1 overflow-hidden rounded-full bg-tinta/15"><span className={`block h-full origin-left rounded-full bg-acento transition-transform duration-500 ease-out motion-reduce:transition-none ${i < etapa ? "" : "scale-x-0"}`} /></span>)}</div>
           </div>
-          {passo === "dados" && <Campo nome="E-mail" name="email" type="email" required autoComplete="email" maxLength={200} defaultValue={dados.email} />}
-          {passo === "codigo" && (
-            <>
-              {import.meta.env.DEV && <p className="cartao">Neste computador o e-mail não é enviado. Código: <strong>{envio.codigo}</strong></p>}
-              <Campo nome="Código de 6 números" name="codigo" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" title="São 6 números." maxLength={6} />
-            </>
-          )}
-          {(passo === "cadastro" || (passo === "dados" && cria)) && ficha}
-          <Erro>{erro || erroDaConta}</Erro>
-          <button type="submit" disabled={ocupado} className="botao">{passo === "cadastro" || (passo === "codigo" && cria) ? "Criar conta" : passo === "codigo" ? "Entrar" : cria ? "Continuar" : "Receber código"}</button>
-          {passo !== "dados" && <button type="button" className="texto justify-self-center" onClick={volta}>{passo === "codigo" ? "Pedir outro código ou trocar o e-mail" : "Usar outro e-mail"}</button>}
-        </m.form>
-      </AnimatePresence>
+        </Surge>
+        <form onSubmit={enviar}>
+          <Estica>
+            <AnimatePresence mode="popLayout" initial={false} custom={rumo}>
+              <Etapa key={passo + modo} rumo={rumo}>
+                <div className="text-center">
+                  <Titulo className={`text-4xl! leading-none! wrap-anywhere sm:text-[2.5rem]! ${etapa ? "" : "friso"}`}>{titulo}</Titulo>
+                  <p className={`text-balance text-cinza ${etapa ? "mt-3" : "mt-4"}`}>{texto}</p>
+                </div>
+                {((passo === "dados" && cria) || passo === "pessoa") && <CamposDaPessoa eu={dados} autoFocus={passo === "pessoa"} />}
+                {passo === "dados" && <Campo nome="E-mail" name="email" type="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Confira o e-mail." required autoComplete="email" maxLength={200} defaultValue={dados.email} placeholder="voce@exemplo.com" />}
+                {passo === "endereco" && <CamposDoEndereco e={dados} autoFocus />}
+                {passo === "codigo" && (
+                  <>
+                    {import.meta.env.DEV && <p className="rounded-xl bg-areia px-4 py-3 text-center text-base">Neste computador o e-mail não é enviado. Código: <strong>{envio.codigo}</strong></p>}
+                    <CampoDoCodigo key={pedido} erro={erro} ocupado={ocupado} />
+                  </>
+                )}
+              </Etapa>
+            </AnimatePresence>
+          </Estica>
+          <Estica>
+            <div className="grid *:mt-5"><Erro>{erro || erroDaConta}</Erro><p role="status" className="text-center text-base text-confirma empty:hidden">{aviso}</p></div>
+          </Estica>
+          <Enviar ocupado={ocupado} className="mt-5 w-full">{botao}</Enviar>
+          <Estica>
+            <m.div key={passo + modo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid justify-items-center *:mt-3">
+              {passo === "codigo" && (
+                <div className="flex flex-wrap justify-center gap-x-6">
+                  <button type="button" className="texto" disabled={ocupado} onClick={() => executar(async () => (setAviso(""), await manda(dados.email), setAviso("Mandamos outro código. Só o mais novo funciona.")))}>Mandar outro código</button>
+                  <button type="button" className="texto" disabled={ocupado} onClick={() => vai("dados")}>Trocar e-mail</button>
+                </div>
+              )}
+              {passo === "pessoa" && <button type="button" className="texto" onClick={() => vai("dados")}>Usar outro e-mail</button>}
+              {passo === "endereco" && <button type="button" className="texto" disabled={ocupado} onClick={() => vai(confirmado ? "pessoa" : "dados")}>Voltar</button>}
+              {((passo === "dados" && cria) || passo === "pessoa") && (
+                <details className="text-base text-cinza">
+                  <summary className="cursor-pointer py-2 text-center underline-offset-4 hover:underline">Como usamos seus dados</summary>
+                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p>
+                </details>
+              )}
+            </m.div>
+          </Estica>
+        </form>
+      </div>
     </div>
   );
 }
@@ -181,12 +254,12 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
 export function Perfil() {
   const { eu, erroDaConta, recarregar } = useConta();
   if (eu) return <Conta eu={eu} />;
+  if (eu === undefined) return <section className="grid min-h-svh place-content-center px-4">{erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}</section>;
   return (
-    <section className="grid min-h-svh lg:grid-cols-2">
-      <div className="max-lg:hidden"><Foto src={foto("1565299624946-b28f40a0ae38", 1100, 1300, 0.45)} loading="eager" /></div>
-      <div className="grid content-center justify-items-center px-4 pt-24 pb-20 sm:px-8">
-      {eu === null ? <Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
-      </div>
+    <section data-foto className="relative grid min-h-svh place-items-center overflow-hidden bg-noite px-4 pt-26 pb-28 md:pb-16">
+      <div className="absolute inset-0"><FotoDaCapa /></div>
+      <div aria-hidden className="absolute inset-0 bg-[#140b07]/55" />
+      <m.div {...CHEGA} className="relative grid w-full justify-items-center"><Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /></m.div>
     </section>
   );
 }
@@ -201,7 +274,7 @@ function Conta({ eu }: { eu: Eu }) {
   useEffect(() => void api<Pedido[]>("/pedidos").then(setPedidos, (e) => setErroPedidos(e.message)), []);
   const fecha = () => setEdita(null);
   return (
-    <>
+    <m.div {...CHEGA}>
       <Topo titulo={`Olá, ${eu.nome.split(" ")[0]}`} />
       <div className="mx-auto grid max-w-6xl px-4 pt-10 pb-36 md:px-8 md:pt-14 items-start gap-x-16 gap-y-14 lg:grid-cols-[1fr_26rem]">
         <section aria-labelledby="t-pedidos">
@@ -216,7 +289,8 @@ function Conta({ eu }: { eu: Eu }) {
         <div className="grid gap-12">
           <section aria-labelledby="t-enderecos">
             <h2 id="t-enderecos" className="text-3xl!">Endereços</h2>
-            <ul className="mt-5 grid gap-3">
+            <Estica>
+            <ul className="mt-3.5 grid gap-3">
               {eu.enderecos.map((e) => (
                 <li key={e.id}>
                   {edita === e.id ? <FormEndereco e={e} aoSalvar={fecha} aoVoltar={fecha} /> : (
@@ -233,17 +307,20 @@ function Conta({ eu }: { eu: Eu }) {
               ))}
             </ul>
             <div className="mt-3">{edita === "novo" ? <FormEndereco aoSalvar={fecha} aoVoltar={fecha} /> : <button type="button" className="vazado w-full" onClick={() => setEdita("novo")}>Adicionar endereço</button>}</div>
+            </Estica>
           </section>
           <section aria-labelledby="t-dados">
             <h2 id="t-dados" className="text-3xl!">Seus dados</h2>
+            <Estica>
             {edita === "dados" ? (
-              <form className="cartao mt-5 grid gap-4" onSubmit={(e) => { const d = campos(e); executar(async () => (await api("/eu", d, "PUT"), await recarregar(), fecha())); }}>
+              <form className="cartao mt-3.5 grid gap-4" onSubmit={(e) => { const d = campos(e); executar(async () => (await api("/eu", d, "PUT"), await recarregar(), fecha())); }}>
                 <CamposDaPessoa eu={eu} />
-                <div className="flex gap-3"><button type="submit" disabled={ocupado} className="botao min-h-12!">Salvar</button><button type="button" className="vazado" onClick={fecha}>Voltar</button></div>
+                <div className="flex gap-3"><Enviar ocupado={ocupado} className="min-h-12!">Salvar</Enviar><button type="button" className="vazado" onClick={fecha}>Voltar</button></div>
               </form>
             ) : (
-              <div className="cartao mt-5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><button type="button" className="texto mt-1" onClick={() => setEdita("dados")}>Editar</button></div>
+              <div className="cartao mt-3.5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><button type="button" className="texto mt-1" onClick={() => setEdita("dados")}>Editar</button></div>
             )}
+            </Estica>
             <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button><button type="button" className="texto justify-self-center" onClick={() => setApaga(true)}>Apagar minha conta</button></div>
             <Dialog className="ajuda" open={apaga} onOpenChange={setApaga} title="Apagar sua conta?" description="Seus dados, endereços e o histórico de pedidos somem do site. Não dá para desfazer." actions={
               <>
@@ -254,7 +331,7 @@ function Conta({ eu }: { eu: Eu }) {
           </section>
         </div>
       </div>
-    </>
+    </m.div>
   );
 }
 

@@ -48,6 +48,12 @@
 ::view-transition-new(root) { animation: tema 0.7s cubic-bezier(0.5, 0, 0.2, 1); }
 @keyframes tema { from { clip-path: circle(0 at var(--centro)); } to { clip-path: circle(150vmax at var(--centro)); } }
 
+@keyframes giro { to { rotate: 1turn; } }
+@keyframes surge { from { opacity: 0; } }
+@keyframes digito { from { opacity: 0; transform: translateY(0.4rem) scale(0.6); } }
+@keyframes treme { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .digito, .treme { animation: none; } .botao, .vazado, .borda, .texto, .vidro-botao, .opcao, .marca { transition-property: background-color, border-color, color, opacity !important; } }
+
 @layer base {
   html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-tinta) 35%, transparent) transparent; }
   body { @apply bg-papel font-sans text-[1.0625rem] leading-relaxed text-tinta antialiased; }
@@ -65,21 +71,36 @@
   /* O traço com a estrela da faixa da logo, embaixo dos títulos. */
   .friso::after { content: ""; display: block; width: 8.5rem; height: 0.85rem; margin-top: 0.9rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 16' fill='%23c9a24e'%3E%3Cpath d='M0 7.400h64v1.200H0zM96 7.400h64v1.200H96zM80 0l2.200 5.800L88 8l-5.800 2.200L80 16l-2.200-5.800L72 8l5.800-2.200z'/%3E%3C/svg%3E") center / contain no-repeat; }
   .friso.text-center::after, .text-center > .friso::after { margin-inline: auto; }
-  .botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-vinho px-7 text-center font-semibold text-white; transition: background-color 0.2s, transform 0.25s cubic-bezier(.2, .8, .2, 1); }
-  .botao:hover:not(:disabled) { background: #a01425; }
-  .botao:active:not(:disabled), .vidro-botao:active { transform: scale(0.97); }
-  .botao:disabled { @apply bg-tinta/12 text-cinza; }
+  /* Afunda na hora em que é tocado e volta como mola. */
+  .botao, .vazado, .borda, .texto, .vidro-botao, .opcao { transition: background-color 0.3s, border-color 0.3s, color 0.3s, opacity 0.3s, box-shadow 0.3s, transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
+  :is(.botao, .vazado, .borda, .texto, .vidro-botao):active:not(:disabled) { transform: scale(0.95); transition-duration: 0.3s, 0.3s, 0.3s, 0.3s, 0.3s, 0.1s; }
+  .opcao:active { transform: scale(0.985); }
+  .botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-vinho px-7 text-center font-semibold text-white; }
+  .botao:disabled:not([aria-busy="true"]) { @apply bg-tinta/12 text-cinza; }
   .botao.zap { @apply bg-verde; }
-  .botao.zap:hover:not(:disabled) { background: #256139; }
-  .vazado { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/30 px-6 font-semibold; transition: background-color 0.2s; }
-  .vazado:hover { @apply bg-tinta/6; }
+  .vazado { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/30 px-6 font-semibold; }
+  /* No toque o "passar o mouse" ficaria preso depois de soltar. */
+  @media (hover: hover) {
+    .botao:hover:not(:disabled) { background: #a01425; box-shadow: 0 10px 22px -10px rgb(133 14 28 / 0.6); }
+    .botao.zap:hover:not(:disabled) { background: #256139; box-shadow: 0 10px 22px -10px rgb(27 68 42 / 0.6); }
+    .vazado:hover { @apply bg-tinta/6; }
+    .borda:hover { @apply border-vinho bg-vinho text-white; }
+  }
+  /* A espera curta não chega a mostrar o giro. */
+  .rotulo { transition: opacity 0.2s; }
+  [aria-busy="true"] > .rotulo { opacity: 0; transition-delay: 0.15s; }
+  .giro { position: absolute; inset: 0; margin: auto; width: 1.4rem; height: 1.4rem; border: 2.5px solid rgb(255 255 255 / 0.35); border-top-color: white; border-radius: 50%; animation: giro 0.8s linear infinite, surge 0.2s 0.15s both; }
+  .digito { animation: digito 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
+  .treme { animation: treme 0.4s ease-out; }
+  .marca { @apply absolute top-3 left-0 -z-10 h-12 rounded-full bg-verde; width: var(--w); transform: translateX(var(--x)); transition: transform 0.45s cubic-bezier(0.25, 1.1, 0.4, 1), width 0.45s cubic-bezier(0.25, 1.1, 0.4, 1); }
   .vidro-botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full px-7 font-semibold text-white; }
   .vidro-botao { background: rgb(28 18 13 / 0.32); }
-  .borda { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-acento px-6 text-center font-semibold text-acento; transition: background-color 0.2s, color 0.2s; }
-  .borda:hover { @apply border-vinho bg-vinho text-white; }
+  .borda { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-acento px-6 text-center font-semibold text-acento; }
   .texto { @apply inline-flex min-h-11 items-center font-semibold underline decoration-1 underline-offset-4; }
-  .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-cartao px-3.5 text-base; }
+  .campo { @apply min-h-12 w-full min-w-0 rounded-xl border border-tinta/35 bg-cartao px-3.5 text-base; transition: border-color 0.2s, box-shadow 0.2s; }
+  .campo:focus { @apply border-acento outline-none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-acento) 30%, transparent); }
   .campo:user-invalid { @apply border-acento; }
+  .casa { @apply grid h-14 place-items-center rounded-xl border border-tinta/35 bg-papel text-2xl font-semibold tabular-nums transition; }
   .cartao { @apply rounded-2xl border border-linha bg-cartao p-5; }
   /* No celular o botão do perfil fica por cima do fim da barra: o espaço da direita é dele, e o da esquerda só existe enquanto tudo cabe, para centralizar. */
   .trilho { scrollbar-width: thin; scrollbar-color: var(--color-ouro) transparent; }
@@ -114,4 +135,4 @@ dialog .lg-sheet-panel.lg-glass { --lg-glass: color-mix(in srgb, var(--color-pap
 @media (width < 48rem) { :root:has(main input:not([type="radio"]):focus) nav { visibility: hidden; } }
 
 /* As opções com rádio: a escolhida ganha a cor da faixa da logo. */
-.opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-cartao p-4 transition-colors has-checked:border-confirma has-checked:bg-confirma/8; }
+.opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-cartao p-4 has-checked:border-confirma has-checked:bg-confirma/8; }

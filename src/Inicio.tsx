@@ -7,9 +7,8 @@ import { BAIRRO, CIDADE, ENDERECO, HORARIO, LUGAR, RUA, SEMANA } from "../compar
 import { useCardapio } from "./cardapio.ts";
 import { Prato } from "./TelaCardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
-import { EsperaCardapio, BotaoVidro, Foto, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
+import { EsperaCardapio, BotaoVidro, Foto, FotoDaCapa, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
 
-const CAPA = "1762922425256-621f056e1ebb";
 type NomeDoIcone = ComponentProps<typeof Icone>["nome"];
 const FATOS: [NomeDoIcone, string][] = [["casa", "Entrega na sua casa"], ["sacola", "Ou retirada no local"], ["relogio", `${HORARIO.dias}, ${HORARIO.horas}`], ["cartao", "Pix, cartão ou dinheiro"]];
 const PASSOS: [NomeDoIcone, string, string][] = [["pizza", "Escolha as pizzas", "Monte o pedido pelo cardápio e deixe uma observação se precisar."], ["local", "Entrega ou retirada", "Diga o endereço da entrega ou avise que vem buscar."], ["sacola", "Confirme no WhatsApp", "A mensagem vai pronta. Você só toca em enviar."]];
@@ -26,10 +25,7 @@ export function Inicio() {
     <>
       <section data-foto className="[--color-acento:var(--color-ouro)] relative grid min-h-svh place-items-center overflow-hidden bg-noite px-6 pt-20 pb-28 text-white md:pb-16">
         <m.div style={{ y: desce }} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 2.6, ease: [0.2, 0.7, 0.2, 1] }} className="absolute inset-0">
-          <picture>
-            <source media="(orientation: portrait)" srcSet={foto(CAPA, 900, 1600, 0.75, 0.5)} />
-            <Foto src={foto(CAPA, 1920, 1200)} loading="eager" fetchPriority="high" />
-          </picture>
+          <FotoDaCapa />
         </m.div>
         <div aria-hidden className="absolute inset-0 bg-[#140b07]/62" />
         <div className="relative grid w-full max-w-3xl justify-items-center text-center">

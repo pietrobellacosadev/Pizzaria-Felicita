@@ -7,6 +7,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
 import { PAGAMENTOS } from "../compartilhado/pedido.ts";
+import { emailDoCodigo, textoDoCodigo } from "./email.ts";
 
 type App = { Bindings: { DB: D1Database; REMETENTE: string; RESEND_SEGREDO?: string; EQUIPE?: string }; Variables: { cliente: number | null } };
 const app = new Hono<App>();
@@ -91,7 +92,7 @@ app.post("/api/codigo", async (c) => {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${c.env.RESEND_SEGREDO}`, "content-type": "application/json", "user-agent": "felicita/1.0" }, // sem user-agent o Resend recusa
-    body: JSON.stringify({ from: c.env.REMETENTE, to: [email], subject: `${codigo} é o seu código de acesso`, text: `Seu código para entrar na Pizzaria Felicità é ${codigo}. Ele vale por 10 minutos. Se você não pediu, ignore este e-mail.` }),
+    body: JSON.stringify({ from: c.env.REMETENTE, to: [email], subject: `${codigo} é o seu código de acesso`, html: emailDoCodigo(new URL(c.req.url).origin, codigo), text: textoDoCodigo(codigo) }),
     signal: AbortSignal.timeout(10_000),
   }).catch((e) => new Response(String(e), { status: 503 }));
   if (!r.ok) {

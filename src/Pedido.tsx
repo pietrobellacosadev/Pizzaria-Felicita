@@ -1,4 +1,6 @@
 import { SegmentedControl } from "glisse";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ENDERECO, LUGAR, WHATSAPP } from "../compartilhado/loja.ts";
@@ -8,12 +10,13 @@ import { atualizaCardapio, useCardapio } from "./cardapio.ts";
 import { esvazia, LIMITE, soEstas, mudaQtd, useCarrinho } from "./carrinho.ts";
 import { Entrar, FormEndereco, linhaDoEndereco } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, EsperaCardapio, Falha, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
+import { Campo, Erro, Enviar, EsperaCardapio, Estica, Falha, Foto, Quantidade, Topo, useSituacao, WhatsApp } from "./ui.tsx";
 
 export function Pedido() {
   const { eu, erroDaConta, recarregar } = useConta();
   const { linhas, total, sumiram } = useCarrinho();
   const { secoes } = useCardapio();
+  const parado = useReducedMotion();
   return (
     <>
       <Topo titulo="Seu pedido" />
@@ -23,13 +26,15 @@ export function Pedido() {
         <div className="grid items-start gap-x-20 gap-y-12 lg:grid-cols-2">
           <section aria-label="Itens" className="lg:sticky lg:top-28">
             <ul>
+              <AnimatePresence initial={false}>
               {linhas.map(({ linha, item }) => (
-                <li key={`${linha.id} ${linha.obs}`} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-4 gap-y-2 border-b border-linha py-4">
+                <m.li key={`${linha.id} ${linha.obs}`} exit={{ opacity: 0, height: 0, paddingBlock: 0, overflow: "hidden" }} transition={{ duration: parado ? 0 : 0.3 }} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-4 gap-y-2 border-b border-linha py-4">
                   <span className="aspect-square overflow-hidden rounded-xl"><Foto src={item.foto} /></span>
                   <div className="min-w-0"><h2 className="font-sans text-lg! leading-snug! font-semibold!">{item.nome}</h2>{linha.obs && <p className="text-base leading-tight text-cinza wrap-anywhere">{linha.obs}</p>}<p className="mt-1 font-semibold tabular-nums">{reais(item.preco * linha.qtd)}</p></div>
                   <Quantidade min={0} max={LIMITE} qtd={linha.qtd} nome={item.nome} aoMudar={(n) => mudaQtd(linha, n)} />
-                </li>
+                </m.li>
               ))}
+              </AnimatePresence>
             </ul>
             <p className="mt-5 flex justify-between text-2xl font-semibold"><span>Total</span><span className="tabular-nums">{reais(total)}</span></p>
             <Link to="/cardapio" className="texto mt-2">Escolher mais</Link>
@@ -78,7 +83,7 @@ function Fechar({ eu }: { eu: Eu }) {
       <section aria-labelledby="t-receber" className="@container grid gap-4">
         <h2 id="t-receber" className="text-3xl!">Como quer receber</h2>
         <SegmentedControl aria-labelledby="t-receber" className="escolha" value={tipo} onValueChange={(tipo) => muda({ tipo })} items={[{ value: "entrega", label: "Entrega" }, { value: "retirada", label: "Vou retirar" }]} />
-        {!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. O horário a gente combina pelo WhatsApp.</p> : (
+        <Estica className="space-y-4">{!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. O horário a gente combina pelo WhatsApp.</p> : (
           <>
             {eu.enderecos.length > 0 && (
               <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">
@@ -91,18 +96,20 @@ function Fechar({ eu }: { eu: Eu }) {
               : <button type="button" className="texto justify-self-start" onClick={() => setNovo(true)}>Entregar em outro endereço</button>}
             <p className="text-base text-cinza">A taxa de entrega é combinada pelo WhatsApp.</p>
           </>
-        )}
+        )}</Estica>
       </section>
       <form onSubmit={enviar} className="@container grid gap-4">
         <h2 id="t-pagar" className="text-3xl!">Como vai pagar</h2>
         <SegmentedControl aria-labelledby="t-pagar" className="escolha" value={pagamento} onValueChange={(v) => muda({ pagamento: v as Pagamento })} items={Object.entries(PAGAMENTOS).map(([value, label]) => ({ value, label }))} />
+        <Estica className="space-y-4">
         {pagamento === "dinheiro" && <Campo nome="Troco para quanto?" value={troco} onChange={(e) => muda({ troco: e.target.value })} inputMode="decimal" placeholder="Deixe vazio se não precisa" />}
         <p className="text-base text-cinza">Nada é cobrado pelo site. Você acerta direto com a pizzaria.</p>
         <Erro>{erro}</Erro>
         {!aberta && <p className="cartao">Estamos fechados. {texto}, e seu pedido fica guardado até lá.{import.meta.env.DEV && " (No teste dá para enviar assim mesmo.)"}</p>}
         {entrega && formEndereco && <p role="status" className="cartao">Salve o endereço da entrega para poder enviar.</p>}
         {entrega && !formEndereco && !endereco && <Erro>O endereço escolhido não apareceu na lista. Marque outro ou <button type="button" className="underline underline-offset-4" onClick={recarregar}>atualize a lista</button>.</Erro>}
-        <button type="submit" disabled={ocupado || (!aberta && !import.meta.env.DEV) || (entrega && (formEndereco || !endereco))} className="botao zap min-h-14! text-lg"><WhatsApp />{ocupado ? "Enviando…" : "Enviar pelo WhatsApp"}</button>
+        </Estica>
+        <Enviar ocupado={ocupado} disabled={(!aberta && !import.meta.env.DEV) || (entrega && (formEndereco || !endereco))} className="zap min-h-14! text-lg"><WhatsApp />Enviar pelo WhatsApp</Enviar>
         <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>
       </form>
     </div>

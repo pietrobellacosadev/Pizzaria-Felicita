@@ -5,12 +5,12 @@ import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useState 
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { BAIRRO, CIDADE, HORARIO, RUA, WHATSAPP } from "../compartilhado/loja.ts";
 import { telefone } from "../compartilhado/pedido.ts";
-import { api, type Eu } from "./api.ts";
+import { ACESSO, api, type Eu } from "./api.ts";
 import { comoInstalar, instalar, jaInstalado, useConvite } from "./aplicativo.ts";
 import { useCarrinho } from "./carrinho.ts";
 import { Detalhe } from "./Detalhe.tsx";
 import { trocaTema, useEscuro } from "./tema.ts";
-import { Icone, linkZap, WhatsApp } from "./ui.tsx";
+import { CHEGA, Icone, linkZap, WhatsApp } from "./ui.tsx";
 
 const Aba = ({ href, ...resto }: ComponentProps<"a">) => <Link to={href!} {...resto} />;
 const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil", "/painel": "Painel" };
@@ -39,6 +39,7 @@ export function Site() {
     addEventListener("sem-sessao", saiu);
     return () => removeEventListener("sem-sessao", saiu);
   }, [recarregar]);
+  useEffect(() => { if (eu) try { sessionStorage.removeItem(ACESSO); } catch {} }, [eu]); // já entrou: o código pedido não serve mais
   // Com `#`, vai até a seção, também quando o mesmo link é tocado de novo. As chaves são de propósito: no Chrome novo scrollTo devolve uma Promise, e o React a chamaria como limpeza.
   useLayoutEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -46,7 +47,7 @@ export function Site() {
   }, [pathname, hash, hash && key]);
   useEffect(() => void (document.title = TITULOS[pathname] ? `${TITULOS[pathname]} · Pizzaria Felicità` : "Pizzaria Felicità"), [pathname]);
 
-  const [topoNaFoto, abasNaFoto] = useNaFoto(pathname);
+  const [topoNaFoto, abasNaFoto] = useNaFoto(pathname, eu);
   const logoNaCapa = pathname === "/" && topoNaFoto; // a capa já tem a logo grande
   const escuro = useEscuro();
   const abas = [
@@ -69,7 +70,7 @@ export function Site() {
       </header>
       <nav aria-label="Principal" data-theme={abasNaFoto || escuro ? "dark" : "light"} className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center *:pointer-events-auto md:hidden"><TabBar items={abas} value={pathname} link={Aba} /></nav>
       <AnimatePresence>{qtd > 0 && pathname !== "/pedido" && <Carrinho qtd={qtd} />}</AnimatePresence>
-      <m.main key={pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="flex-1"><Outlet context={{ eu, erroDaConta, recarregar } satisfies Conta} /></m.main>
+      <m.main key={pathname} {...CHEGA} className="flex-1"><Outlet context={{ eu, erroDaConta, recarregar } satisfies Conta} /></m.main>
       <Rodape />
       <Detalhe />
     </div>
@@ -124,18 +125,19 @@ const Rodape = () => (
 );
 
 /** Se o topo e as abas de baixo estão sobre a foto de abertura (`data-foto`): ali eles são claros, e no resto da página, escuros. */
-function useNaFoto(pathname: string) {
+function useNaFoto(pathname: string, eu: unknown) {
   const [na, setNa] = useState([pathname === "/", pathname === "/"]);
   useEffect(() => {
     const ve = () => {
       const fim = document.querySelector("[data-foto]")?.getBoundingClientRect().bottom ?? 0;
-      const novo = [fim > 60, fim > innerHeight - 45];
+      // Na entrada, o cartão claro sobe para baixo do topo assim que a página rola.
+      const novo = [fim > 60 && (pathname === "/" || scrollY < 24), fim > innerHeight - 45];
       setNa((a) => (a[0] === novo[0] && a[1] === novo[1] ? a : novo));
     };
     ve();
     addEventListener("scroll", ve, { passive: true });
     addEventListener("resize", ve);
     return () => (removeEventListener("scroll", ve), removeEventListener("resize", ve));
-  }, [pathname]);
+  }, [pathname, eu]); // sem conta aberta, o perfil também tem foto
   return na;
 }

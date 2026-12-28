@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { Item } from "../compartilhado/cardapio.ts";
 import { reais } from "../compartilhado/pedido.ts";
 import { useCardapio } from "./cardapio.ts";
-import { EsperaCardapio, Foto, Icone, useSituacao } from "./ui.tsx";
+import { EsperaCardapio, Foto, Icone, rolagem, useSituacao } from "./ui.tsx";
 
 export function Cardapio() {
   const { aberta, texto } = useSituacao();
@@ -32,8 +32,6 @@ export function Cardapio() {
 
 const secao = (i: number) => document.getElementById(`secao-${i}`)!;
 
-const rolagem = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-
 /** Fica preso no alto e marca a seção que está na tela. */
 function Filtro({ nomes }: { nomes: string[] }) {
   const [atual, setAtual] = useState(0);
@@ -41,6 +39,7 @@ function Filtro({ nomes }: { nomes: string[] }) {
   const trilho = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const ve = () => {
+      if (tocada.current.i >= nomes.length) tocada.current.i = -1; // a seção tocada saiu do cardápio
       const topos = nomes.map((_, i) => secao(i).getBoundingClientRect().top);
       // A seção tocada vale enquanto a página vai até ela ou está parada nela. Se a pessoa se afasta, vale a que está na tela.
       const t = tocada.current, falta = t.i < 0 ? NaN : Math.abs(topos[t.i] - parseFloat(getComputedStyle(secao(t.i)).scrollMarginTop));
@@ -57,9 +56,20 @@ function Filtro({ nomes }: { nomes: string[] }) {
     return () => removeEventListener("scroll", ve);
   }, [nomes.length]);
   useEffect(() => {
+    if (atual >= nomes.length) return; // uma seção acabou de sair do cardápio
     const t = trilho.current!, a = t.children[atual] as HTMLElement;
     t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: rolagem() });
-  }, [atual]);
+    // A marca verde escorrega de uma seção para a outra. A largura muda quando a letra carrega ou a tela gira.
+    const marca = () => {
+      t.style.setProperty("--x", `${a.offsetLeft}px`);
+      t.style.setProperty("--w", `${a.offsetWidth}px`);
+      (t.lastElementChild as HTMLElement).hidden = false; // antes da medida, ela viria voando da esquerda
+    };
+    const olho = new ResizeObserver(marca);
+    olho.observe(a);
+    olho.observe(t);
+    return () => olho.disconnect();
+  }, [atual, nomes.join()]);
   const vai = (i: number) => {
     tocada.current = { i, falta: Infinity };
     setAtual(i); // já no fim da página nada rola
@@ -68,8 +78,9 @@ function Filtro({ nomes }: { nomes: string[] }) {
   };
   return (
     <nav aria-label="Seções do cardápio" className="sticky top-0 z-20 mt-6 border-b border-ouro/70 bg-papel pt-[env(safe-area-inset-top)] md:top-18 md:mt-8">
-      <div ref={trilho} className="trilho flex justify-center-safe gap-1 overflow-x-auto px-4 py-3">
-        {nomes.map((nome, i) => <button key={i} type="button" onClick={() => vai(i)} aria-current={i === atual || undefined} className="inline-flex min-h-12 shrink-0 items-center rounded-full px-5 font-semibold whitespace-nowrap transition-colors hover:bg-tinta/6 focus-visible:-outline-offset-3 aria-[current]:bg-verde aria-[current]:text-white">{nome}</button>)}
+      <div ref={trilho} className="trilho relative flex justify-center-safe gap-1 overflow-x-auto px-4 py-3">
+        {nomes.map((nome, i) => <button key={i} type="button" onClick={() => vai(i)} aria-current={i === atual || undefined} className="inline-flex min-h-12 shrink-0 items-center rounded-full px-5 font-semibold whitespace-nowrap transition-colors duration-300 not-aria-[current]:hover:bg-tinta/6 focus-visible:-outline-offset-3 aria-[current]:text-white">{nome}</button>)}
+        <span hidden aria-hidden className="marca" />
       </div>
     </nav>
   );

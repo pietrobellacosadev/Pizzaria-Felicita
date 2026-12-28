@@ -1,6 +1,8 @@
 import { Glass } from "glisse";
+import { AnimatePresence, type Transition, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { foto } from "../compartilhado/cardapio.ts";
 import { situacao, WHATSAPP } from "../compartilhado/loja.ts";
 import { zap } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
@@ -42,6 +44,15 @@ export function Foto({ className = "", ...resto }: ComponentProps<"img">) {
     : <img key={falhas} alt="" loading="lazy" crossOrigin="anonymous" {...resto} onError={() => setTimeout(setFalhas, 1500, falhas + 1)} className={`size-full object-cover ${className}`} />;
 }
 
+/** A foto da abertura, também atrás da entrada: de uma tela para a outra ela já está no aparelho. */
+const CAPA = "1762922425256-621f056e1ebb";
+export const FotoDaCapa = () => (
+  <picture>
+    <source media="(orientation: portrait)" srcSet={foto(CAPA, 900, 1600, 0.75, 0.5)} />
+    <Foto src={foto(CAPA, 1920, 1200)} loading="eager" fetchPriority="high" />
+  </picture>
+);
+
 /** Se a pizzaria está aberta, reavaliado enquanto a página fica na tela: quem espera as 18h não precisa recarregar. */
 export function useSituacao() {
   const [, repinta] = useState(0);
@@ -76,6 +87,33 @@ export function Quantidade({ qtd, aoMudar, nome, min = 1, max }: { qtd: number; 
   );
 }
 
+export const MOLA: Transition = { type: "spring", duration: 0.5, bounce: 0 };
+/** O que chega à tela sobe um pouco enquanto aparece. */
+export const CHEGA = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: MOLA };
+export const rolagem = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+/** Acompanha a altura do conteúdo: o que vem embaixo desliza para o lugar em vez de pular. A folga em volta é para não cortar o contorno do foco. */
+export function Estica({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const [altura, setAltura] = useState<number | "auto">("auto");
+  const dentro = useRef<HTMLDivElement>(null);
+  const parado = useReducedMotion();
+  useLayoutEffect(() => {
+    const olho = new ResizeObserver(() => dentro.current && setAltura(dentro.current.offsetHeight));
+    olho.observe(dentro.current!);
+    return () => olho.disconnect();
+  }, []);
+  return <m.div initial={false} animate={{ height: altura }} transition={parado ? { duration: 0 } : MOLA} className="-mx-4 -my-1.5 min-w-0 overflow-clip"><div ref={dentro} className={`relative flow-root px-4 py-1.5 ${className}`}>{children}</div></m.div>;
+}
+/** Aparece e some sem empurrão. */
+export const Surge = ({ se, children }: { se: unknown; children: ReactNode }) => <Estica><AnimatePresence initial={false} mode="popLayout">{se ? <m.div key="1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="w-full">{children}</m.div> : null}</AnimatePresence></Estica>;
+
+/** O botão que envia. Enquanto espera, gira no lugar do texto, sem mudar de cor nem de tamanho; o texto novo entra por baixo do antigo. */
+export const Enviar = ({ ocupado, disabled, className = "", children }: { ocupado: boolean; disabled?: boolean; className?: string; children: ReactNode }) => (
+  <button type="submit" disabled={ocupado || disabled} aria-busy={ocupado} className={`botao relative z-1 overflow-hidden ${className}`}>
+    <span className="rotulo grid"><AnimatePresence initial={false} mode="popLayout"><m.span key={typeof children === "string" ? children : ""} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.25 }} className="flex items-center justify-center gap-2.5 whitespace-nowrap">{children}</m.span></AnimatePresence></span>
+    {ocupado && <span aria-hidden className="giro" />}
+  </button>
+);
 export const Erro = ({ children }: { children?: ReactNode }) => (children ? <p role="alert" className="rounded-xl bg-vinho px-4 py-3 font-medium text-white">{children}</p> : null);
 export const Falha = ({ erro, tentar }: { erro: string; tentar: () => void }) => <div className="grid justify-items-start gap-4"><Erro>{erro}</Erro><button type="button" className="vazado" onClick={tentar}>Tentar de novo</button></div>;
 export const Campo = ({ nome, className = "", ...resto }: { nome: string } & InputHTMLAttributes<HTMLInputElement>) => (

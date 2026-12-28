@@ -6,7 +6,7 @@ import { api, centavos, useAcao } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
 import { Entrar } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
-import { Campo, Erro, EsperaCardapio, Falha, Foto, Icone, Topo } from "./ui.tsx";
+import { Campo, Erro, Enviar, EsperaCardapio, Falha, Foto, Icone, Topo } from "./ui.tsx";
 
 type Ficha = { tipo: "secao"; secao?: Secao } | { tipo: "item"; secao: Secao; item?: Item };
 type Apagar = { rota: string; nome: string; aviso: string };
@@ -89,7 +89,7 @@ function Editor() {
 }
 
 const Botoes = ({ ocupado, aoFechar }: { ocupado: boolean; aoFechar: () => void }) => (
-  <div className="flex gap-3"><button type="button" className="vazado" onClick={aoFechar}>Voltar</button><button type="submit" disabled={ocupado} className="botao min-h-12! flex-1">{ocupado ? "Salvando…" : "Salvar"}</button></div>
+  <div className="flex gap-3"><button type="button" className="vazado" onClick={aoFechar}>Voltar</button><Enviar ocupado={ocupado} className="min-h-12! flex-1">Salvar</Enviar></div>
 );
 
 function FormSecao({ secao, aoFechar }: { secao?: Secao; aoFechar: () => void }) {
