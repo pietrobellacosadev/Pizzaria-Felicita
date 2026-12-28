@@ -20,26 +20,45 @@ const CamposDaPessoa = ({ eu }: { eu: { nome?: string; telefone?: string } }) =>
   </div>
 );
 
-/** Com o CEP completo, rua, bairro e cidade se preenchem. Se a consulta falhar, a pessoa digita. */
-async function buscaCep({ target }: ChangeEvent<HTMLInputElement>) {
-  const cep = target.value.replace(/\D/g, ""), form = target.form!;
-  if (cep.length !== 8) return;
-  const d = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null);
-  if (!d || d.erro || target.value.replace(/\D/g, "") !== cep) return;
-  const poe = (nome: string, valor: string) => valor && ((form.elements.namedItem(nome) as HTMLInputElement).value = valor);
-  poe("rua", d.logradouro), poe("bairro", d.bairro), poe("cidade", d.localidade);
-  (form.elements.namedItem("numero") as HTMLInputElement).focus();
-}
-const CamposDoEndereco = ({ e }: { e?: Partial<Endereco> }) => (
+const comTraco = (cep = "") => cep.replace(/\D/g, "").slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2");
+const consulta = (url: string) => fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : Promise.reject()));
+/** `null` é CEP que não existe. A BrasilAPI só entra se o ViaCEP não responder, porque ela inventa rua para CEP inexistente. */
+const buscaCep = (cep: string): Promise<{ rua: string; bairro: string; cidade: string } | null> =>
+  consulta(`https://viacep.com.br/ws/${cep}/json/`).then(
+    (d) => (d.erro ? null : { rua: d.logradouro, bairro: d.bairro, cidade: d.localidade }),
+    () => consulta(`https://brasilapi.com.br/api/cep/v1/${cep}`).then((d) => ({ rua: d.street ?? "", bairro: d.neighborhood ?? "", cidade: d.city })),
+  );
+
+/** Com o CEP completo, rua, bairro e cidade se preenchem. Se não der, a pessoa digita. */
+function CamposDoEndereco({ e }: { e?: Partial<Endereco> }) {
+  const [aviso, setAviso] = useState("");
+  const aoDigitar = async ({ target }: ChangeEvent<HTMLInputElement>) => {
+    // No meio do número o cursor pularia para o fim.
+    if (target.selectionStart === target.value.length) target.value = comTraco(target.value);
+    const cep = target.value.replace(/\D/g, ""), campo = (nome: string) => target.form!.elements.namedItem(nome) as HTMLInputElement;
+    if (cep.length !== 8) return setAviso("");
+    setAviso("Buscando o endereço…");
+    const achado = await buscaCep(cep).catch(() => undefined);
+    if (!target.isConnected || target.value.replace(/\D/g, "") !== cep) return; // já mudou enquanto buscava
+    setAviso(achado ? "" : achado === null ? "CEP não encontrado. Confira os números." : "A busca não respondeu. Preencha abaixo.");
+    if (!achado) return;
+    for (const [nome, valor] of Object.entries(achado)) campo(nome).value = valor; // CEP de cidade inteira vem sem rua: a antiga não pode ficar
+    if (document.activeElement === target) ["rua", "bairro", "numero"].map(campo).find((c) => !c.value || c.name === "numero")!.focus();
+  };
+  return (
   <div className="grid grid-cols-6 gap-4">
-    <Campo className="col-span-3 sm:col-span-2" nome="CEP" name="cep" defaultValue={e?.cep} onChange={buscaCep} required inputMode="numeric" pattern="\d{5}-?\d{3}" title="São 8 números." maxLength={9} autoComplete="postal-code" placeholder="00000-000" />
+    <div className="col-span-6 grid grid-cols-2 items-end gap-x-4 sm:col-span-2 sm:grid-cols-1 sm:content-start">
+      <Campo nome="CEP" name="cep" defaultValue={comTraco(e?.cep)} onChange={aoDigitar} required inputMode="numeric" pattern="\d{5}-?\d{3}" title="São 8 números." autoComplete="postal-code" placeholder="00000-000" />
+      <p role="status" className="self-center text-base leading-tight text-cinza max-sm:pt-8 sm:not-empty:mt-1.5">{aviso}</p>
+    </div>
     <Campo className="col-span-6 sm:col-span-4" nome="Rua" name="rua" defaultValue={e?.rua} required maxLength={120} autoComplete="address-line1" />
     <Campo className="col-span-2" nome="Número" name="numero" defaultValue={e?.numero} required maxLength={20} />
     <Campo className="col-span-4" nome="Complemento" name="complemento" defaultValue={e?.complemento} maxLength={80} placeholder="Opcional" autoComplete="address-line2" />
     <Campo className="col-span-6 sm:col-span-3" nome="Bairro" name="bairro" defaultValue={e?.bairro} required maxLength={80} autoComplete="address-level3" />
     <Campo className="col-span-6 sm:col-span-3" nome="Cidade" name="cidade" defaultValue={e?.cidade} required maxLength={80} autoComplete="address-level2" />
   </div>
-);
+  );
+}
 
 /** Novo endereço, ou a edição de um. `aoSalvar` recebe o número dele depois que a conta foi relida. */
 export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar: (id: number) => void; aoVoltar?: () => void }) {
