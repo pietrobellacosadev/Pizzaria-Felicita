@@ -1,10 +1,57 @@
-# Pizzaria Felicità
+<div align="center">
 
-Site e aplicativo de pedidos: cardápio, conta com endereços e histórico, e o pedido pronto no WhatsApp da pizzaria. Delivery e retirada. Nenhum pagamento passa pelo site.
+<img src="public/marca/logo-foto.svg" alt="Pizzaria Felicità" width="300">
 
-React, TypeScript, Tailwind, Motion e Glisse. O servidor é um Cloudflare Worker (Hono) com banco D1.
+**Site e aplicativo de pedidos**
 
-## Rodar
+O cliente escolhe no cardápio, e o pedido chega pronto no WhatsApp da pizzaria.
+
+[**Abrir o site**](https://pizzaria-felicita.pages.dev) · [Como rodar](#como-rodar) · [Como publicar](#como-publicar)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_4-0F172A?logo=tailwindcss&logoColor=38BDF8)
+![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare_Pages_+_D1-F38020?logo=cloudflare&logoColor=white)
+
+</div>
+
+![Página inicial no computador](docs/inicio.webp)
+
+## Sobre
+
+Site da Pizzaria Felicità, de Santa Bárbara d'Oeste (SP), para delivery e retirada. Funciona no celular e no computador, em modo claro e escuro, e pode ser instalado como aplicativo.
+
+**Nenhum pagamento passa pelo site.** A pessoa diz se vai pagar com Pix, cartão ou dinheiro, e acerta direto com a pizzaria.
+
+## Telas
+
+| Início | Cardápio | Item | Pedido |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/inicio-celular.webp" alt="Página inicial no celular" width="200"> | <img src="docs/cardapio.webp" alt="Cardápio com as seções no alto" width="200"> | <img src="docs/item.webp" alt="Pizza aberta, com observação e quantidade" width="200"> | <img src="docs/pedido.webp" alt="Itens do pedido e total" width="200"> |
+
+**Painel da pizzaria**
+
+![Painel com os itens do cardápio e a chave de esgotado](docs/painel.webp)
+
+<sub>O cardápio, os preços e o cliente das imagens são exemplos.</sub>
+
+## O que dá para fazer
+
+| Quem | O quê |
+| --- | --- |
+| **Visitante** | Ver o cardápio e montar o carrinho, que fica guardado no aparelho |
+| **Cliente** | Escolher entrega ou retirada, enviar o pedido pelo WhatsApp, guardar endereços, ver os pedidos anteriores e apagar a conta |
+| **Pizzaria** | Criar seções e itens, mudar a ordem, preços e fotos, e marcar o que esgotou, em `/painel` |
+
+- O endereço se preenche sozinho pelo CEP.
+- A entrada é por um código enviado ao e-mail, sem senha.
+- Fora do horário o cliente monta o pedido, e o envio abre junto com a pizzaria.
+- Sem internet, o cardápio que já foi aberto continua aparecendo.
+
+## Como rodar
+
+Precisa do Node 22.22 ou mais novo.
 
 ```
 npm install
@@ -12,27 +59,62 @@ npm run db
 npm run dev
 ```
 
-Abre em http://localhost:5176. No computador o código de entrada aparece na tela, sem e-mail, e dá para pedir com a pizzaria fechada.
+Abre em http://localhost:5176. No computador o código de entrada aparece na própria tela, sem e-mail, e dá para pedir com a pizzaria fechada. Para abrir o painel, crie uma conta com `pizzaria@exemplo.com`.
 
-O painel do cardápio fica em `/painel`. No computador, entra com `pizzaria@exemplo.com`.
-
-`npm test` testa o servidor e `npm run build` gera a versão de publicação.
-
-## Onde muda cada coisa
-
-| O quê | Onde |
+| Comando | O que faz |
 | --- | --- |
-| Seções, itens, preços e fotos | no próprio site, em `/painel` |
-| WhatsApp, endereço e horário | `compartilhado/loja.ts` |
+| `npm run db` | Cria o banco local, com o cardápio de exemplo |
+| `npm run dev` | Abre o site no computador |
+| `npm test` | Testa o servidor: acesso, pedidos, painel e limites |
+| `npm run build` | Confere os tipos e gera a versão de publicação |
+| `npm run deploy` | Testa, gera, atualiza o banco e publica |
+
+## Onde fica cada coisa
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/` | As telas |
+| `worker/` | O servidor: conta, pedidos e painel |
+| `functions/` | Liga o servidor ao Cloudflare Pages |
+| `compartilhado/` | O que as telas e o servidor usam juntos: dados da loja, cardápio e texto do pedido |
+| `db/migrations/` | As tabelas do banco e o cardápio de exemplo |
+| `public/` | Ícones, imagem de compartilhamento e o funcionamento sem internet |
+| `test/` | Os testes |
+
+| Para mudar | Vá em |
+| --- | --- |
+| Seções, itens, preços e fotos do cardápio | `/painel`, no próprio site |
+| WhatsApp, endereço, dias e horário | `compartilhado/loja.ts` |
 | Texto que chega no WhatsApp | `compartilhado/pedido.ts` |
+| Fotos da página inicial e da entrada | `src/Inicio.tsx` e `src/Perfil.tsx` |
 | Cores e letras | `src/estilo.css` |
-| Quem entra no painel | segredo `EQUIPE`, com os e-mails separados por vírgula |
 
-## Antes de publicar
+## Como publicar
 
-1. Criar o banco com `npx wrangler d1 create pizzaria-felicita` e pôr o id em `wrangler.jsonc`.
-2. Ter um domínio verificado no Resend, pôr o remetente em `wrangler.jsonc` e a chave com `npx wrangler secret put RESEND_SEGREDO`. O plano grátis manda 100 e-mails por dia, e o site para em 90: antes de divulgar, subir o plano e o limite em `worker/index.ts`.
-3. Pôr o endereço completo do site na imagem de compartilhamento (`og:image`), em `index.html`: `https://DOMINIO/marca/compartilhar.jpg`.
-4. Dizer quem é da pizzaria: `npx wrangler secret put EQUIPE`, com os e-mails separados por vírgula.
-5. `npm run deploy`.
-6. Entrar em `/painel` e trocar o cardápio de exemplo (sabores, preços e fotos) pelo da pizzaria, antes de divulgar.
+Uma vez só, para outra conta da Cloudflare:
+
+1. Crie o banco com `npx wrangler d1 create pizzaria-felicita` e ponha o id em `wrangler.jsonc`.
+2. Crie o projeto com `npx wrangler pages project create pizzaria-felicita --production-branch main`.
+3. Cadastre os dois segredos do projeto:
+   - `npx wrangler pages secret put RESEND_SEGREDO`: a chave do [Resend](https://resend.com), que envia o código de entrada.
+   - `npx wrangler pages secret put EQUIPE`: os e-mails de quem abre o painel, separados por vírgula.
+4. Rode `npm run deploy`. Segredo novo ou trocado só vale depois de publicar de novo.
+5. Se o endereço do site for outro, troque-o em `og:image`, no `index.html`, e publique de novo. É a imagem que aparece quando alguém manda o link.
+
+Antes de divulgar para os clientes:
+
+- **Domínio no Resend.** O remetente de teste só entrega para o dono da conta do Resend. Confirme um domínio lá e troque `REMETENTE` em `wrangler.jsonc`.
+- **Limite de e-mails.** O plano grátis manda 100 por dia, e o site para em 90. Ao mudar de plano, suba o número em `worker/index.ts`.
+- **Cardápio de verdade.** Entre em `/painel` e troque os itens de exemplo. Na primeira vez, crie a conta com um e-mail que está em `EQUIPE`.
+
+## Segurança e privacidade
+
+- O site guarda nome, telefone, e-mail, endereços e pedidos, só para atender o cliente. Quem quiser sair apaga tudo no perfil.
+- O código vale 10 minutos, serve uma vez e aceita 5 tentativas. Há limite de códigos por e-mail, por conexão e por dia.
+- O preço do pedido é sempre o do banco, nunca o que o navegador mandou.
+- O banco guarda só o resumo criptográfico dos códigos e dos acessos, e nenhum segredo fica neste repositório.
+- Serviços de fora: Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
+
+## Marca e imagens
+
+O nome e a logo são da Pizzaria Felicità. As fotos de exemplo são do [Unsplash](https://unsplash.com).
