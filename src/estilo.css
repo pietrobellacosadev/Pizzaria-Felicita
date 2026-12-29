@@ -172,9 +172,7 @@ dialog .lg-sheet-panel.lg-glass { --lg-glass: color-mix(in srgb, var(--color-pap
 .opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-cartao p-4 has-checked:border-confirma has-checked:bg-confirma/8; }
 
 /* As cenas de acompanhar o pedido (Cenas.tsx). */
-.cena { contain: paint; }
-.cena :is(.pisca, .chama, .roda-devagar, .gira-roda, .fatia) { transform-box: fill-box; transform-origin: center; }
-.cena .roda-devagar { transform-box: view-box; transform-origin: 0 0; animation: giro 24s linear infinite; }
+.cena .roda-devagar { animation: giro 24s linear infinite; }
 .cena .pisca { animation: pisca 2.4s ease-in-out infinite; }
 .cena .vapor { animation: vapor 2.8s ease-in-out infinite both; }
 .cena .balanca { animation: balanca 3.2s ease-in-out infinite; }
@@ -196,8 +194,8 @@ dialog .lg-sheet-panel.lg-glass { --lg-glass: color-mix(in srgb, var(--color-pap
 @keyframes brasa { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.38; } }
 @keyframes chama { from { transform: scale(1.06, 0.88) skewX(-3deg); } to { transform: scale(0.94, 1.08) skewX(4deg); } }
 @keyframes fagulha { from { opacity: 0; transform: translateY(20px); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-46px); } }
-@keyframes passa-rua { to { transform: translateX(-400px); } }
-@keyframes passa-faixa { to { transform: translateX(-50px); } }
+@keyframes passa-rua { to { transform: translateX(-50%); } }
+@keyframes passa-faixa { to { transform: translateX(calc(-100% / 12)); } }
 @keyframes vento { from { opacity: 0; transform: translateX(30px); } 40% { opacity: 1; } to { opacity: 0; transform: translateX(-30px); } }
 @keyframes pula-moto { to { transform: translateY(-3px); } }
 @keyframes toca { 0%, 40%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(-7deg); } 16%, 32% { transform: rotate(7deg); } }
