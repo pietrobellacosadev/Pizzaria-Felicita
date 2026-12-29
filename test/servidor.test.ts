@@ -117,10 +117,12 @@ test("entra com e-mail e senha, e a conta feita pelo Google só depois de criar 
   await bia("POST", "/cadastro", CADASTRO);
   assert.equal((await bia("GET", "/eu")).d.senha, false);
   for (const nada of [undefined, "", "null", null]) assert.equal((await entra(longe, "bia@x.com", nada)).status, 400);
-  assert.equal((await bia("PUT", "/senha", { nova: "curta" })).status, 400);
-  assert.equal((await bia("PUT", "/senha", { nova: SENHA })).status, 200);
+  for (const atual of [undefined, null, "", SENHA]) assert.equal((await bia("PUT", "/senha", { atual, nova: SENHA })).status, 400); // a primeira só com o código: um aparelho esquecido aberto não basta
+  const { pedido } = (await bia("POST", "/codigo", { email: "bia@x.com", senha: SENHA })).d;
+  await bia("POST", "/entrar", { pedido, codigo });
   assert.equal((await entra(longe, "bia@x.com", SENHA)).status, 200);
-  assert.equal((await bia("PUT", "/senha", { nova: OUTRA })).status, 400); // agora pede a atual
+  for (const atual of [undefined, OUTRA]) assert.equal((await bia("PUT", "/senha", { atual, nova: OUTRA })).status, 400);
+  assert.equal((await bia("PUT", "/senha", { atual: SENHA, nova: "curta" })).status, 400);
   assert.equal((await bia("PUT", "/senha", { atual: SENHA, nova: OUTRA })).status, 200);
   assert.deepEqual([(await bia("GET", "/eu")).d.nome, (await longe("GET", "/eu")).d], ["Ana Lima", null]); // só os outros aparelhos saem
   assert.equal((await loja.pessoa()("PUT", "/senha", { nova: SENHA })).status, 401);
@@ -136,6 +138,38 @@ test("a senha só vale depois do código: ninguém toma o e-mail dos outros, e q
   assert.deepEqual((await novo("POST", "/entrar", { pedido: n, codigo })).d, { cadastro: false });
   assert.deepEqual([(await dona("GET", "/eu")).d, (await novo("GET", "/eu")).d.nome], [null, "Ana Lima"]); // os outros aparelhos saem
   assert.deepEqual([(await entra(loja.pessoa(), SENHA)).status, (await entra(loja.pessoa(), OUTRA)).status], [400, 200]);
+});
+
+test("trocar a senha vale na hora: nem código, nem cadastro, nem entrada de antes passam por cima", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), mau = loja.pessoa(), entra = async (senha: string, email = "ana@x.com") => (await loja.pessoa()("POST", "/entrar/senha", { email, senha })).status;
+  const { pedido } = (await mau("POST", "/codigo", { email: "ana@x.com", senha: SENHA })).d, antigo = codigo;
+  assert.equal((await ana("PUT", "/senha", { atual: SENHA, nova: OUTRA })).status, 200);
+  assert.equal((await mau("POST", "/entrar", { pedido, codigo: antigo })).status, 400);
+  assert.deepEqual([await entra(SENHA), await entra(OUTRA)], [400, 200]);
+
+  const parado = (await mau("POST", "/codigo", { email: "bia@x.com", senha: OUTRA })).d.pedido;
+  assert.deepEqual((await mau("POST", "/entrar", { pedido: parado, codigo })).d, { cadastro: true });
+  await cliente(loja, "bia@x.com");
+  assert.equal((await mau("POST", "/cadastro", CADASTRO)).status, 409);
+  assert.deepEqual([await entra(OUTRA, "bia@x.com"), await entra(SENHA, "bia@x.com")], [400, 200]);
+
+  // A senha muda logo depois de ser conferida: a sessão não abre e a troca não grava.
+  loja.db.exec("CREATE TRIGGER troca AFTER DELETE ON tentativas BEGIN UPDATE clientes SET senha = 'a:nova'; END");
+  const sessoes = () => loja.db.prepare("SELECT count(*) n FROM sessoes").get()!.n, antes = sessoes();
+  assert.equal(await entra(OUTRA), 400);
+  loja.db.prepare("UPDATE clientes SET senha = 's:' || ? WHERE email = 'ana@x.com'").run(createHash("sha256").update("s" + OUTRA).digest(loja.db.prepare("SELECT length(token) n FROM sessoes").get()!.n === 64 ? "hex" : "base64url"));
+  assert.equal((await ana("PUT", "/senha", { atual: OUTRA, nova: SENHA })).status, 400);
+  assert.deepEqual([sessoes(), loja.db.prepare("SELECT senha FROM clientes WHERE email = 'ana@x.com'").get()!.senha], [antes, "a:nova"]);
+});
+
+test("quem entra leva embora os registros de mais de um dia", async () => {
+  const loja = pizzaria(), f = await cliente(loja, "ana@x.com"), n = () => loja.db.prepare("SELECT (SELECT count(*) FROM codigos) + (SELECT count(*) FROM tentativas) n").get()!.n;
+  assert.equal(loja.db.prepare("SELECT senha FROM codigos").get()!.senha, null); // o código usado não guarda a senha
+  await f("POST", "/entrar/senha", { email: "ana@x.com", senha: OUTRA });
+  assert.equal(n(), 2);
+  mock.timers.setTime(SABADO + 25 * 3_600_000);
+  assert.equal((await f("POST", "/entrar/senha", { email: "ana@x.com", senha: SENHA })).status, 200);
+  assert.equal(n(), 0);
 });
 
 test("quem fica adivinhando a senha é barrado, sem trancar a dona da conta", async () => {
@@ -182,6 +216,7 @@ test("com o Google, quem é novo completa o cadastro e quem já tem conta entra 
   google = { email: "bia@x.com", email_verified: true, name: "Outro Nome" };
   await volta(outra, (await ida(outra)).searchParams.get("state"));
   assert.equal((await outra("GET", "/eu")).d.nome, "Ana Lima");
+  assert.equal((await bia("GET", "/eu")).d.senha, true); // entrar pelo Google não mexe na senha nem fecha os outros aparelhos
   assert.equal((await outra("GET", "/pedidos")).d.length, 1);
 });
 
@@ -358,9 +393,12 @@ test("apagar a conta leva tudo da pessoa e nada dos outros", async () => {
   const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), bia = await cliente(loja, "bia@x.com");
   for (const f of [ana, bia]) assert.equal((await f("POST", "/pedidos", compra())).status, 201);
   loja.db.prepare("INSERT INTO cadastros (token, email, nome, criado_em) VALUES ('a', 'ana@x.com', 'Ana', 0), ('b', 'caio@x.com', 'Caio', 0)").run(); // começados em outro aparelho
+  for (const email of ["ana@x.com", "bia@x.com"]) await loja.pessoa()("POST", "/entrar/senha", { email, senha: OUTRA });
+  await loja.pessoa()("POST", "/codigo", { email: "ana@x.com", senha: OUTRA });
   assert.equal((await ana("DELETE", "/eu")).status, 200);
   assert.equal((await ana("GET", "/eu")).d, null);
-  for (const t of ["clientes", "enderecos", "pedidos", "sessoes", "cadastros"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
+  for (const t of ["clientes", "enderecos", "pedidos", "sessoes", "cadastros", "tentativas"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
+  assert.equal(loja.db.prepare("SELECT count(senha) n FROM codigos").get()!.n, 0);
   assert.equal((await bia("GET", "/pedidos")).d.length, 1);
   assert.equal((await loja.pessoa()("DELETE", "/eu")).status, 401);
 });

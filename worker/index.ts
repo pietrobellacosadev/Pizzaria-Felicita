@@ -88,7 +88,7 @@ async function guardaSenha(v: unknown) {
   const sal = crypto.randomUUID();
   return `${sal}:${await hash(sal + v)}`;
 }
-/** Confere a senha e devolve a conta. A resposta é a mesma para conta que não existe, que não tem senha ou com a senha errada: não conta a ninguém quem é cliente. */
+/** Confere a senha e devolve a conta, com a senha guardada que valeu. A resposta é a mesma para conta que não existe, que não tem senha ou com a senha errada: não conta a ninguém quem é cliente. */
 async function contaDaSenha(c: Context<App>, email: string, senha: unknown) {
   const db = c.env.DB, ip = conexao(c), agora = Date.now();
   await db.prepare("DELETE FROM tentativas WHERE em < ?").bind(agora - 24 * HORA).run();
@@ -102,13 +102,12 @@ async function contaDaSenha(c: Context<App>, email: string, senha: unknown) {
   const [sal, resumo] = (conta?.senha ?? "").split(":");
   if ((await hash(sal + String(senha))) !== resumo) return null;
   await db.prepare("DELETE FROM tentativas WHERE email = ? AND ip = ?").bind(email, ip).run(); // só os erros contam
-  return conta!.id;
+  return { id: conta!.id, senha: conta!.senha! };
 }
 
 app.post("/api/entrar/senha", async (c) => {
-  const d = await corpo(c), cliente = await contaDaSenha(c, emailDe(d), d.senha);
-  if (!cliente) falha(400, "E-mail ou senha não conferem. Se você ainda não criou uma senha, toque em Esqueci a senha.");
-  await abreSessao(c, cliente);
+  const d = await corpo(c), conta = await contaDaSenha(c, emailDe(d), d.senha);
+  if (!conta || !(await abreSessao(c, conta.id, conta.senha))) falha(400, "E-mail ou senha não conferem. Se você ainda não criou uma senha, toque em Esqueci a senha.");
   return c.json({ ok: true });
 });
 
@@ -146,7 +145,7 @@ app.post("/api/entrar", async (c) => {
   const linha = await db.prepare("UPDATE codigos SET tentativas = tentativas + 1 WHERE pedido = ? AND tentativas < 5 AND criado_em > ? RETURNING email, hash, senha")
     .bind(pedido, Date.now() - 600_000).first<{ email: string; hash: string; senha: string | null }>();
   if (!linha || linha.hash !== (await hash(pedido + String(d.codigo ?? "")))) falha(400, "Código incorreto ou vencido.");
-  await db.prepare("UPDATE codigos SET tentativas = 5 WHERE pedido = ?").bind(pedido).run();
+  await db.prepare("UPDATE codigos SET tentativas = 5, senha = NULL WHERE pedido = ?").bind(pedido).run();
   return c.json({ cadastro: !(await entra(c, linha.email, "", linha.senha)) });
 });
 
@@ -207,6 +206,7 @@ async function entra(c: Context<App>, endereco: string, nome = "", senha: string
       db.prepare("UPDATE clientes SET senha = ? WHERE id = ?").bind(senha, cliente),
       db.prepare("DELETE FROM sessoes WHERE cliente_id = ?").bind(cliente),
       db.prepare("DELETE FROM tentativas WHERE email = ?").bind(email),
+      gastaCodigos(db, email),
     ]);
     await abreSessao(c, cliente);
   } else {
@@ -221,14 +221,23 @@ async function entra(c: Context<App>, endereco: string, nome = "", senha: string
   return !!cliente;
 }
 
-async function abreSessao(c: Context<App>, cliente: number) {
-  const token = sorteia();
-  await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM sessoes WHERE expira_em < ?").bind(Date.now()),
-    c.env.DB.prepare("INSERT INTO sessoes VALUES (?, ?, ?)").bind(await hash(token), cliente, Date.now() + PRAZO * 1000),
+/** Com a senha trocada, um código pedido antes dela não pode trocá-la de novo. */
+const gastaCodigos = (db: D1Database, email: string) => db.prepare("UPDATE codigos SET tentativas = 5, senha = NULL WHERE email = ?").bind(email);
+
+/** Quem entrou com senha só ganha a sessão se ela ainda for a atual: a troca pode ter acontecido entre a conferência e este ponto. */
+async function abreSessao(c: Context<App>, cliente: number, senha: string | null = null) {
+  const token = sorteia(), db = c.env.DB, ontem = Date.now() - 24 * HORA;
+  const [nova] = await db.batch([
+    db.prepare("INSERT INTO sessoes SELECT ?1, id, ?2 FROM clientes WHERE id = ?3 AND (?4 IS NULL OR senha = ?4) RETURNING cliente_id").bind(await hash(token), Date.now() + PRAZO * 1000, cliente, senha),
+    db.prepare("DELETE FROM sessoes WHERE expira_em < ?").bind(Date.now()),
+    // shortcut: a limpeza só acontece quando alguém entra; pôr num agendamento se o site passar dias sem ninguém.
+    db.prepare("DELETE FROM codigos WHERE criado_em < ?").bind(ontem),
+    db.prepare("DELETE FROM tentativas WHERE em < ?").bind(ontem),
   ]);
+  if (!nova.results.length) return false;
   setCookie(c, "sessao", token, biscoito(PRAZO));
   deleteCookie(c, "cadastro", { path: "/" });
+  return true;
 }
 
 /** Nome, telefone e o primeiro endereço. O e-mail é o que foi confirmado, nunca o que o navegador manda. */
@@ -241,6 +250,7 @@ app.post("/api/cadastro", async (c) => {
   await db.batch([
     db.prepare("INSERT INTO clientes (email, nome, telefone, criado_em, senha) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, telefone = excluded.telefone, senha = coalesce(excluded.senha, senha)").bind(email, ...quem, Date.now(), senha),
     db.prepare(`INSERT INTO enderecos (cliente_id, ${LUGAR}, usado_em) SELECT id, ?, ?, ?, ?, ?, ?, ? FROM clientes WHERE email = ?`).bind(...onde, Date.now(), email),
+    db.prepare("DELETE FROM cadastros WHERE email = ?").bind(email), // um cadastro parado em outro aparelho não pode trocar a senha desta conta depois
   ]);
   await abreSessao(c, (await db.prepare("SELECT id FROM clientes WHERE email = ?").bind(email).first<number>("id"))!);
   return c.json({ ok: true }, 201);
@@ -372,15 +382,13 @@ app.put("/api/eu", async (c) => {
   await c.env.DB.prepare("UPDATE clientes SET nome = ?, telefone = ? WHERE id = ?").bind(...pessoa(await corpo(c)), id).run();
   return c.json({ ok: true });
 });
-/** Cria ou troca a senha com a conta aberta. Quem já tem uma precisa dizer qual é: um celular esquecido aberto não basta para tomar a conta. */
+/** Troca a senha com a conta aberta, dizendo a atual: um celular esquecido aberto não basta para tomar a conta. Pelo mesmo motivo, quem ainda não tem senha cria a primeira pelo código, em Esqueci a senha. */
 app.put("/api/senha", async (c) => {
   const id = dono(c), d = await corpo(c), db = c.env.DB, nova = await guardaSenha(d.nova);
-  const conta = (await db.prepare("SELECT email, senha FROM clientes WHERE id = ?").bind(id).first<{ email: string; senha: string | null }>())!;
-  if (conta.senha && !(await contaDaSenha(c, conta.email, d.atual))) falha(400, "A senha atual não confere.");
-  await db.batch([
-    db.prepare("UPDATE clientes SET senha = ? WHERE id = ?").bind(nova, id),
-    db.prepare("DELETE FROM sessoes WHERE cliente_id = ? AND token <> ?").bind(id, c.get("sessao")),
-  ]);
+  const email = (await db.prepare("SELECT email FROM clientes WHERE id = ?").bind(id).first<string>("email"))!, conta = await contaDaSenha(c, email, d.atual);
+  const trocou = conta && (await db.prepare("UPDATE clientes SET senha = ? WHERE id = ? AND senha = ?").bind(nova, id, conta.senha).run()).meta.changes;
+  if (!trocou) falha(400, "A senha atual não confere.");
+  await db.batch([db.prepare("DELETE FROM sessoes WHERE cliente_id = ? AND token <> ?").bind(id, c.get("sessao")), gastaCodigos(db, email)]);
   return c.json({ ok: true });
 });
 /** Leva junto pedidos e endereços: quem pede para sair tem direito a não deixar nada. */
@@ -388,7 +396,7 @@ app.delete("/api/eu", async (c) => {
   const id = dono(c), db = c.env.DB;
   // A pizzaria está com ele na mão: apagado, sumiria do painel com o endereço. Depois de 12 horas, um pedido que ela esqueceu de fechar não prende a conta.
   if (await db.prepare("SELECT 1 FROM pedidos WHERE cliente_id = ? AND criado_em > ? AND aceito_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL").bind(id, Date.now() - 12 * HORA).first()) falha(409, "Você tem um pedido em andamento. Apague a conta depois que ele chegar.");
-  await db.batch([db.prepare("DELETE FROM cadastros WHERE email = (SELECT email FROM clientes WHERE id = ?)").bind(id), ...["pedidos", "enderecos", "sessoes"].map((t) => db.prepare(`DELETE FROM ${t} WHERE cliente_id = ?`).bind(id)), db.prepare("DELETE FROM clientes WHERE id = ?").bind(id)]);
+  await db.batch([...["DELETE FROM cadastros", "DELETE FROM tentativas", "UPDATE codigos SET senha = NULL"].map((q) => db.prepare(`${q} WHERE email = (SELECT email FROM clientes WHERE id = ?)`).bind(id)), ...["pedidos", "enderecos", "sessoes"].map((t) => db.prepare(`DELETE FROM ${t} WHERE cliente_id = ?`).bind(id)), db.prepare("DELETE FROM clientes WHERE id = ?").bind(id)]);
   deleteCookie(c, "sessao", { path: "/" });
   return c.json({ ok: true });
 });

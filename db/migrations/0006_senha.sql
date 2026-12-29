@@ -11,3 +11,4 @@ CREATE TABLE tentativas (
 );
 CREATE INDEX tentativas_email ON tentativas (email, em);
 CREATE INDEX tentativas_ip ON tentativas (ip, em);
+CREATE INDEX tentativas_em ON tentativas (em); -- para a limpeza não ler a tabela toda

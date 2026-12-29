@@ -214,7 +214,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   // Um formulário comprido dá lugar a outro curto: sem isto a tela ficaria parada no rodapé.
   const caixa = useRef<HTMLDivElement>(null);
   const mostra = (behavior: ScrollBehavior) => caixa.current && caixa.current.getBoundingClientRect().top < 0 && caixa.current.scrollIntoView({ behavior });
-  useLayoutEffect(() => void mostra(rolagem()), [passo]);
+  useLayoutEffect(() => void mostra(rolagem()), [passo, modo]);
   const digitado = () => {
     const { senha: _, ...d } = Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>;
     return { ...dados, ...d };
@@ -282,7 +282,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
           </Estica>
           <Enviar ocupado={ocupado} className="mt-5 w-full">{botao}</Enviar>
           <Estica>
-            <m.div key={passo + modo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid justify-items-center *:mt-3">
+            <m.div key={passo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid justify-items-center *:mt-3">
               {passo === "codigo" && (
                 <div className="flex flex-wrap justify-center gap-x-6">
                   <button type="button" className="texto" disabled={ocupado} onClick={() => (senha ? executar(async () => (setAviso(""), await manda(dados.email), setAviso("Mandamos outro código. Só o mais novo funciona."))) : (vai("dados"), setErro("A página foi recarregada. Digite a senha de novo para receber outro código.")))}>Mandar outro código</button>
@@ -326,24 +326,24 @@ export function Perfil() {
 
 function Conta({ eu }: { eu: Eu }) {
   const { recarregar } = useConta();
-  const { ocupado, erro, executar } = useAcao();
+  const { ocupado, erro, setErro, executar } = useAcao();
   const [edita, setEdita] = useState<"dados" | "senha" | "novo" | number | null>(null);
   const [trocou, setTrocou] = useState(false);
   const trocaSenha = (e: FormEvent<HTMLFormElement>) => {
     const { atual, nova } = campos(e) as Record<string, string>;
     executar(async () => {
-      const [a, n] = await Promise.all([atual && embaralha(eu.email, atual), embaralha(eu.email, nova)]);
+      const [a, n] = await Promise.all([embaralha(eu.email, atual), embaralha(eu.email, nova)]);
       await api("/senha", { atual: a, nova: n }, "PUT");
       await recarregar();
-      setTrocou(true);
       fecha();
+      setTrocou(true);
     });
   };
   const [apaga, setApaga] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>();
   const [erroPedidos, setErroPedidos] = useState("");
   useEffect(() => void api<Pedido[]>("/pedidos").then(setPedidos, (e) => setErroPedidos(e.message)), []);
-  const fecha = () => setEdita(null);
+  const fecha = () => (setErro(""), setTrocou(false), setEdita(null));
   return (
     <m.div {...CHEGA}>
       <Topo titulo={`Olá, ${eu.nome.split(" ")[0]}`} />
@@ -391,13 +391,13 @@ function Conta({ eu }: { eu: Eu }) {
             ) : edita === "senha" ? (
               <form className="cartao mt-3.5 grid gap-4" onSubmit={trocaSenha}>
                 <input type="email" name="email" autoComplete="username" value={eu.email} readOnly hidden />
-                {eu.senha && <CampoDaSenha nome="Senha atual" name="atual" autoFocus />}
-                <CampoDaSenha nome="Senha nova" name="nova" nova autoFocus={!eu.senha} />
+                <CampoDaSenha nome="Senha atual" name="atual" autoFocus />
+                <CampoDaSenha nome="Senha nova" name="nova" nova />
                 <p className="text-base text-cinza">Os outros aparelhos com a sua conta aberta vão precisar entrar de novo.</p>
                 <div className="flex gap-3"><Enviar ocupado={ocupado} className="min-h-12!">Salvar</Enviar><button type="button" className="vazado" onClick={fecha}>Voltar</button></div>
               </form>
             ) : (
-              <div className="cartao mt-3.5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><div className="mt-1 flex flex-wrap gap-x-5"><button type="button" className="texto" onClick={() => setEdita("dados")}>Editar</button><button type="button" className="texto" onClick={() => (setTrocou(false), setEdita("senha"))}>{eu.senha ? "Trocar a senha" : "Criar uma senha"}</button></div><p role="status" className="text-base text-confirma empty:hidden">{trocou && "Senha salva."}</p></div>
+              <div className="cartao mt-3.5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><div className="mt-1 flex flex-wrap gap-x-5"><button type="button" className="texto" onClick={() => setEdita("dados")}>Editar</button>{eu.senha && <button type="button" className="texto" onClick={() => (setTrocou(false), setEdita("senha"))}>Trocar a senha</button>}</div>{!eu.senha && <p className="text-base text-cinza">Você entra com o Google. Para ter também uma senha, saia da conta e toque em Esqueci a senha.</p>}<p role="status" className="text-base text-confirma empty:hidden">{trocou && "Senha salva."}</p></div>
             )}
             </Estica>
             <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button><button type="button" className="texto justify-self-center" onClick={() => setApaga(true)}>Apagar minha conta</button></div>
