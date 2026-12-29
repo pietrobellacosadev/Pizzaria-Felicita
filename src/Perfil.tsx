@@ -2,7 +2,7 @@ import { Dialog, SegmentedControl } from "glisse";
 import { AnimatePresence, useIsPresent } from "motion/react";
 import * as m from "motion/react-m";
 import { type ChangeEvent, type FormEvent, type ReactNode, type Ref, useEffect, useState, useLayoutEffect, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { WHATSAPP } from "../compartilhado/loja.ts";
 import { formaDePagar, mensagem, type Pedido, reais, telefone } from "../compartilhado/pedido.ts";
 import { ACESSO, api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
@@ -82,7 +82,7 @@ export function FormEndereco({ e, aoSalvar, aoVoltar }: { e?: Endereco; aoSalvar
 
 /** O acesso em andamento fica nesta aba por um tempo: sair para ler o e-mail não pode custar outro código nem o que já foi digitado. */
 type Passo = "dados" | "endereco" | "codigo" | "pessoa";
-type Acesso = { modo: string; passo: Passo; dados: Record<string, string>; envio: { pedido: string; codigo?: string; confirmado?: boolean }; ate: number };
+type Acesso = { modo: string; passo: Passo; dados: Record<string, string>; envio: { pedido: string; codigo?: string }; ate: number };
 function acessoAberto(): Acesso | null {
   try {
     const a = JSON.parse(sessionStorage.getItem(ACESSO)!) as Acesso | null;
@@ -119,13 +119,34 @@ const Etapa = ({ ref, rumo, children }: { ref?: Ref<HTMLFieldSetElement>; rumo: 
   <m.fieldset ref={ref} disabled={!useIsPresent()} custom={rumo} variants={{ vem: (r: number) => ({ opacity: 0, x: r * LADO }), fica: { opacity: 1, x: 0 }, vai: (r: number) => ({ opacity: 0, x: -r * LADO }) }} initial="vem" animate="fica" exit="vai" transition={{ ...MOLA, opacity: { duration: 0.22 } }} className="grid w-full min-w-0 grid-cols-1 gap-5">{children}</m.fieldset>
 );
 
-/** Entrar pede só o e-mail. Criar conta pede os dados em etapas curtas. Nos dois, um código confirma que o e-mail é da pessoa. */
+const LogoGoogle = () => (
+  <svg viewBox="0 0 48 48" aria-hidden className="size-5 shrink-0">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+);
+/** O navegador de dentro destes aplicativos é recusado pelo Google. */
+const DENTRO_DE_APP = /Instagram|FBAN|FBAV/.test(navigator.userAgent);
+/** Serve para entrar e para criar conta. O Google devolve a pessoa a esta mesma tela. */
+function Google({ guarda }: { guarda: () => void }) {
+  const { pathname } = useLocation();
+  const [indo, setIndo] = useState(false);
+  return DENTRO_DE_APP ? <p className="rounded-xl bg-areia px-4 py-3 text-center text-base">Para entrar com o Google, abra esta página no navegador do celular.</p>
+    : <a href={`/api/google?volta=${pathname}`} aria-busy={indo} onClick={(e) => (guarda(), setIndo(!(e.ctrlKey || e.metaKey || e.shiftKey)))} className="google"><span className="rotulo flex items-center gap-2.5"><LogoGoogle />Continuar com o Google</span>{indo && <span aria-hidden className="giro" />}</a>;
+}
+
+/** Com o Google, ou com um código que confirma que o e-mail é da pessoa. Criar conta pede os dados em etapas curtas. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
-  const { recarregar, erroDaConta } = useConta();
+  const { novo, recarregar, erroDaConta } = useConta();
+  const [busca, setBusca] = useSearchParams();
   const { ocupado, erro, setErro, executar } = useAcao();
   const [antes] = useState(acessoAberto);
   const [modo, setModo] = useState(antes?.modo ?? "entrar");
-  const [passo, setPasso] = useState<Passo>(antes?.passo ?? "dados");
+  const [passoEscolhido, setPasso] = useState<Passo>(antes?.passo ?? "dados");
+  // Com o e-mail confirmado só falta o cadastro; sem ele, não há como estar nas etapas que vêm depois.
+  const passo: Passo = novo ? (passoEscolhido === "endereco" ? "endereco" : "pessoa") : passoEscolhido === "pessoa" || (passoEscolhido === "endereco" && modo === "entrar") ? "dados" : passoEscolhido;
   const [dados, setDados] = useState(antes?.dados ?? {}); // o que já foi digitado, para não pedir duas vezes
   const [envio, setEnvio] = useState<Acesso["envio"]>(antes?.envio ?? { pedido: "" });
   const [ate, setAte] = useState(antes?.ate ?? 0);
@@ -139,32 +160,33 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   }, [modo, passo, dados, envio, ate]);
   // A sessão pode ter aberto numa tentativa cuja resposta se perdeu: relê a conta antes de mostrar a recusa.
   const confere = async (e: unknown): Promise<never> => { await recarregar(); throw e; };
-  const cria = modo === "criar", { pedido, confirmado } = envio;
+  const cria = modo === "criar", { pedido } = envio;
   const manda = async (email: string) => (setEnvio(await api("/codigo", { email })), setAte(Date.now() + 600_000), setPasso("codigo"));
-  /** O código já foi gasto e vale mais uma hora para terminar o cadastro. */
-  const completa = () => (setEnvio({ pedido, confirmado: true }), setAte(Date.now() + 3_600_000), setPasso("pessoa"));
   const enviar = (e: FormEvent<HTMLFormElement>) => {
     const d = { ...dados, ...(campos(e) as Record<string, string>) };
     setDados(d);
     setAviso("");
     setRumo(1);
+    if (busca.has("google")) setBusca({}, { replace: true }); // o aviso já foi lido
     executar(async () => {
-      if (passo === "dados" && cria) setAte(Date.now() + 3_600_000);
-      if (passo === "pessoa" || (passo === "dados" && cria)) return setPasso("endereco");
-      if (passo === "dados" || (passo === "endereco" && !confirmado)) return manda(d.email);
-      if (passo === "endereco") await api("/cadastro", { ...d, pedido }).catch(confere);
-      else if ((await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido }).catch(confere)).cadastro) {
+      if (passo === "pessoa" || (passo === "dados" && cria)) return setAte(Date.now() + 3_600_000), setPasso("endereco");
+      if (passo === "dados" || (passo === "endereco" && !novo)) return manda(d.email);
+      if (passo === "endereco") await api("/cadastro", d).catch(confere);
+      else {
+        // Se a resposta do código certo se perdeu, a segunda tentativa é recusada, mas o cadastro já está aberto.
+        const r = await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido }).catch(async (e) => { if (!(await recarregar())) throw e; });
+        if (!r) return;
         // Quem pediu para entrar ainda não tem conta; quem está criando só volta se algum dado for recusado.
-        if (!cria) return completa();
-        await api("/cadastro", { ...d, pedido }).catch((e) => (completa(), confere(e)));
-      }
-      // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar. O código já foi gasto, então um dado recusado avisa, mas não barra a entrada.
-      else if (cria) try {
-        const { enderecos } = await api<Eu>("/eu");
-        if (!enderecos.some((x) => x.cep === d.cep.replace(/\D/g, "") && x.numero === d.numero.trim() && x.complemento === d.complemento.trim())) await api("/enderecos", d);
-        await api("/eu", d, "PUT");
-      } catch (e) {
-        alert(`Você já tinha conta e entrou, mas os dados novos não foram guardados. ${(e as Error).message}`);
+        if (r.cadastro && !cria) return void (await recarregar());
+        if (r.cadastro) await api("/cadastro", d).catch(confere);
+        // Já tinha conta e preencheu tudo de novo: vale o que acabou de digitar. O código já foi gasto, então um dado recusado avisa, mas não barra a entrada.
+        else if (cria) try {
+          const { enderecos } = await api<Eu>("/eu");
+          if (!enderecos.some((x) => x.cep === d.cep.replace(/\D/g, "") && x.numero === d.numero.trim() && x.complemento === d.complemento.trim())) await api("/enderecos", d);
+          await api("/eu", d, "PUT");
+        } catch (e) {
+          alert(`Você já tinha conta e entrou, mas os dados novos não foram guardados. ${(e as Error).message}`);
+        }
       }
       mostra("instant");
       await recarregar();
@@ -174,23 +196,30 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   const caixa = useRef<HTMLDivElement>(null);
   const mostra = (behavior: ScrollBehavior) => caixa.current && caixa.current.getBoundingClientRect().top < 0 && caixa.current.scrollIntoView({ behavior });
   useLayoutEffect(() => void mostra(rolagem()), [passo]);
+  const digitado = () => ({ ...dados, ...(Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>) });
+  /** Ir ao Google sai do site: na volta, o que já foi digitado continua no lugar. */
+  const guarda = () => {
+    try {
+      sessionStorage.setItem(ACESSO, JSON.stringify({ modo: "entrar", passo: "dados", dados: digitado(), envio: { pedido: "" }, ate: Date.now() + 3_600_000 } satisfies Acesso));
+    } catch {}
+  };
   /** Muda de tela sem perder o que está digitado nesta. */
-  const vai = (novo: Passo, outroModo = modo) => {
-    setDados({ ...dados, ...(Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>) });
+  const vai = (para: Passo, outroModo = modo) => {
+    setDados(digitado());
     setErro("");
     setAviso("");
     setRumo(passo === "dados" && outroModo === "criar" ? 1 : -1);
     setModo(outroModo);
-    setPasso(novo);
-    if (novo === "dados") setEnvio({ pedido: "" });
+    setPasso(para);
+    if (para === "dados") setEnvio({ pedido: "" });
   };
-  const etapas: Passo[] = confirmado ? ["pessoa", "endereco"] : cria ? ["dados", "endereco", "codigo"] : [];
+  const etapas: Passo[] = novo ? ["pessoa", "endereco"] : cria ? ["dados", "endereco", "codigo"] : [];
   const etapa = etapas.indexOf(passo) + 1;
-  const email = <strong className="block font-semibold wrap-anywhere text-tinta">{dados.email}</strong>;
+  const email = <strong className="block font-semibold wrap-anywhere text-tinta">{novo?.email ?? dados.email}</strong>;
   const [titulo, texto, botao] = {
     dados: cria ? ["Crie sua conta", "É uma vez só, sem senha para decorar.", "Continuar"] : ["Entre na sua conta", frase, "Receber código"],
     pessoa: ["Falta pouco", <>Ainda não há conta com {email} Complete seus dados para criar.</>, "Continuar"],
-    endereco: ["Onde entregamos?", "Digite o CEP, e a rua aparece sozinha.", confirmado ? "Criar conta" : "Continuar"],
+    endereco: ["Onde entregamos?", "Digite o CEP, e a rua aparece sozinha.", novo ? "Criar conta" : "Continuar"],
     codigo: ["Confira seu e-mail", <>Mandamos um código para {email} Olhe também no spam.</>, cria ? "Criar conta" : "Entrar"],
   }[passo];
   return (
@@ -211,7 +240,8 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
                   <Titulo className={`text-4xl! leading-none! wrap-anywhere sm:text-[2.5rem]! ${etapa ? "" : "friso"}`}>{titulo}</Titulo>
                   <p className={`text-balance text-cinza ${etapa ? "mt-3" : "mt-4"}`}>{texto}</p>
                 </div>
-                {((passo === "dados" && cria) || passo === "pessoa") && <CamposDaPessoa eu={dados} autoFocus={passo === "pessoa"} />}
+                {passo === "dados" && <><Google guarda={guarda} /><p className="flex items-center gap-3 text-base text-cinza before:h-px before:flex-1 before:bg-linha after:h-px after:flex-1 after:bg-linha">ou com seu e-mail</p></>}
+                {((passo === "dados" && cria) || passo === "pessoa") && <CamposDaPessoa eu={{ ...dados, nome: dados.nome || novo?.nome }} autoFocus={passo === "pessoa"} />}
                 {passo === "dados" && <Campo nome="E-mail" name="email" type="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Confira o e-mail." required autoComplete="email" maxLength={200} defaultValue={dados.email} placeholder="voce@exemplo.com" />}
                 {passo === "endereco" && <CamposDoEndereco e={dados} autoFocus />}
                 {passo === "codigo" && (
@@ -224,7 +254,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
             </AnimatePresence>
           </Estica>
           <Estica>
-            <div className="grid *:mt-5"><Erro>{erro || erroDaConta}</Erro><p role="status" className="text-center text-base text-confirma empty:hidden">{aviso}</p></div>
+            <div className="grid *:mt-5"><Erro>{erro || erroDaConta || (passo === "dados" && busca.has("google") && "Não deu para entrar com o Google agora. Tente de novo ou peça o código.")}</Erro><p role="status" className="text-center text-base text-confirma empty:hidden">{aviso}</p></div>
           </Estica>
           <Enviar ocupado={ocupado} className="mt-5 w-full">{botao}</Enviar>
           <Estica>
@@ -235,12 +265,12 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
                   <button type="button" className="texto" disabled={ocupado} onClick={() => vai("dados")}>Trocar e-mail</button>
                 </div>
               )}
-              {passo === "pessoa" && <button type="button" className="texto" onClick={() => vai("dados")}>Usar outro e-mail</button>}
-              {passo === "endereco" && <button type="button" className="texto" disabled={ocupado} onClick={() => vai(confirmado ? "pessoa" : "dados")}>Voltar</button>}
+              {passo === "pessoa" && <button type="button" className="texto" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), vai("dados"), await recarregar()))}>Usar outra conta</button>}
+              {passo === "endereco" && <button type="button" className="texto" disabled={ocupado} onClick={() => vai(novo ? "pessoa" : "dados")}>Voltar</button>}
               {((passo === "dados" && cria) || passo === "pessoa") && (
                 <details className="text-base text-cinza">
                   <summary className="cursor-pointer py-2 text-center underline-offset-4 hover:underline">Como usamos seus dados</summary>
-                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p>
+                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. Do Google guardamos só seu nome e e-mail, e ele nunca nos passa a senha. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p>
                 </details>
               )}
             </m.div>
@@ -259,7 +289,7 @@ export function Perfil() {
     <section data-foto className="relative grid min-h-svh place-items-center overflow-hidden bg-noite px-4 pt-26 pb-28 md:pb-16">
       <div className="absolute inset-0"><FotoDaCapa /></div>
       <div aria-hidden className="absolute inset-0 bg-[#140b07]/55" />
-      <m.div {...CHEGA} className="relative grid w-full justify-items-center"><Entrar frase="Mandamos um código para o seu e-mail, sem senha para decorar." /></m.div>
+      <m.div {...CHEGA} className="relative grid w-full justify-items-center"><Entrar frase="Com o Google ou com um código no seu e-mail, sem senha para decorar." /></m.div>
     </section>
   );
 }

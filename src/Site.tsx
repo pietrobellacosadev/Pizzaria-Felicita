@@ -5,7 +5,7 @@ import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useState 
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { BAIRRO, CIDADE, HORARIO, RUA, WHATSAPP } from "../compartilhado/loja.ts";
 import { telefone } from "../compartilhado/pedido.ts";
-import { ACESSO, api, type Eu } from "./api.ts";
+import { ACESSO, api, type Eu, type Novo } from "./api.ts";
 import { comoInstalar, instalar, jaInstalado, useConvite } from "./aplicativo.ts";
 import { useCarrinho } from "./carrinho.ts";
 import { Detalhe } from "./Detalhe.tsx";
@@ -16,19 +16,24 @@ const Aba = ({ href, ...resto }: ComponentProps<"a">) => <Link to={href!} {...re
 const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil", "/painel": "Painel" };
 const LINKS = [["/", "Início"], ["/cardapio", "Cardápio"], ["/#onde", "Delivery e retirada"]];
 
-/** `eu`: indefinido enquanto carrega, nulo sem conta aberta. */
-export type Conta = { eu?: Eu | null; erroDaConta: string; recarregar: () => Promise<void> };
+/** `eu`: indefinido enquanto carrega, nulo sem conta aberta. `novo`: cadastro por terminar. */
+export type Conta = { eu?: Eu | null; novo?: Novo; erroDaConta: string; recarregar: () => Promise<Novo | void> };
 export const useConta = () => useOutletContext<Conta>();
 
 export function Site() {
   const { pathname, hash, key } = useLocation(); // na primeira página aberta, `key` é "default"
   const { qtd } = useCarrinho();
   const [eu, setEu] = useState<Eu | null>();
+  const [novo, setNovo] = useState<Novo>();
   const [erroDaConta, setErro] = useState("");
   const recarregar = useCallback(async () => {
     try {
-      setEu(await api<Eu | null>("/eu"));
+      const r = await api<Eu | { novo: Novo } | null>("/eu");
+      const cadastro = r && "novo" in r ? r.novo : undefined;
+      setNovo(cadastro);
+      setEu(cadastro ? null : (r as Eu | null));
       setErro("");
+      return cadastro;
     } catch (e) {
       setErro((e as Error).message);
     }
@@ -70,7 +75,7 @@ export function Site() {
       </header>
       <nav aria-label="Principal" data-theme={abasNaFoto || escuro ? "dark" : "light"} className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center *:pointer-events-auto md:hidden"><TabBar items={abas} value={pathname} link={Aba} /></nav>
       <AnimatePresence>{qtd > 0 && pathname !== "/pedido" && <Carrinho qtd={qtd} />}</AnimatePresence>
-      <m.main key={pathname} {...CHEGA} initial={key !== "default" && CHEGA.initial} className="flex-1"><Outlet context={{ eu, erroDaConta, recarregar } satisfies Conta} /></m.main>
+      <m.main key={pathname} {...CHEGA} initial={key !== "default" && CHEGA.initial} className="flex-1"><Outlet context={{ eu, novo, erroDaConta, recarregar } satisfies Conta} /></m.main>
       <Rodape />
       <Detalhe />
     </div>

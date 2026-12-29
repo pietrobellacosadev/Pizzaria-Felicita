@@ -3,6 +3,9 @@ import { useState } from "react";
 export type Endereco = { id: number; cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string };
 export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; enderecos: Endereco[] };
 
+/** O e-mail já foi confirmado, mas o cadastro ainda não terminou. O nome vem do Google. */
+export type Novo = { nome: string; email: string };
+
 /** Guarda, só nesta aba, o acesso em andamento. Sai assim que a conta abre. */
 export const ACESSO = "felicita:acesso2";
 

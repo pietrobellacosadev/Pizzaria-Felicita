@@ -9,6 +9,6 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "pizzaria-felicita", "database_id": "9133d94b-fdc3-4449-b6ea-80f6a25eabad", "preview_database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "db/migrations" }
   ],
-  // RESEND_SEGREDO e EQUIPE são segredos, cadastrados no Cloudflare e nunca aqui.
+  // RESEND_SEGREDO, GOOGLE_ID, GOOGLE_SEGREDO e EQUIPE são cadastrados no Cloudflare e nunca aqui.
   "vars": { "REMETENTE": "Pizzaria Felicità <onboarding@resend.dev>" } // endereço de teste do Resend, que só entrega para o dono da conta; troque por um do domínio confirmado nele
 }

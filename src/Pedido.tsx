@@ -39,7 +39,7 @@ export function Pedido() {
             <p className="mt-5 flex justify-between text-2xl font-semibold"><span>Total</span><span className="tabular-nums">{reais(total)}</span></p>
             <Link to="/cardapio" className="texto mt-2">Escolher mais</Link>
           </section>
-          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="Para fechar o pedido, mandamos um código para o seu e-mail. O que você escolheu continua guardado." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
+          {eu ? <Fechar eu={eu} /> : eu === null ? <Entrar titulo="h2" frase="É só para fechar o pedido. O que você escolheu continua guardado." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
         </div>
       )}
       </div>

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, mock, test } from "node:test";
@@ -10,7 +11,8 @@ import servidor from "../worker/index.ts";
 const SABADO = Date.parse("2027-01-02T19:30:00-03:00"), SEGUNDA = Date.parse("2027-01-04T19:30:00-03:00");
 mock.timers.enable({ apis: ["Date"], now: SABADO });
 let codigo = "", carta: { html: string; text: string }, emailCai = false;
-mock.method(globalThis, "fetch", async (_: string, o: { body: string }) => ((carta = JSON.parse(o.body)), (codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
+let google: { email: string; email_verified: boolean; name?: string } | null, troca: URLSearchParams; // quem o Google diz que é, e o que mandamos para saber
+mock.method(globalThis, "fetch", async (url: string, o: { body: any }) => url === "https://oauth2.googleapis.com/token" ? ((troca = o.body), google ? Response.json({ id_token: `x.${Buffer.from(JSON.stringify(google)).toString("base64url")}.x` }) : new Response("{}", { status: 400 })) : ((carta = JSON.parse(o.body)), (codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
 mock.method(console, "error", () => {});
 beforeEach(() => ((emailCai = false), mock.timers.setTime(SABADO)));
 
@@ -30,11 +32,11 @@ function pizzaria() {
   };
   const DB = { prepare: (q: string) => roda(q), batch: async (l: any[]) => { const r = []; for (const x of l) r.push(await x.all()); return r; } };
   const pessoa = (ip = "local") => {
-    let biscoito = "";
+    const biscoitos = new Map<string, string>();
     return async (metodo: string, rota: string, corpo?: unknown) => {
-      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: biscoito }, body: corpo instanceof Uint8Array ? corpo : corpo && JSON.stringify(corpo) } as RequestInit, { DB, REMETENTE: "x", EQUIPE: "outra@x.com, Dona@X.com" } as any);
-      biscoito = r.headers.get("set-cookie")?.split(";")[0] ?? biscoito;
-      return { status: r.status, d: (r.headers.get("content-type")?.includes("json") ? await r.json() : new Uint8Array(await r.arrayBuffer())) as any };
+      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: [...biscoitos].map((b) => b.join("=")).join("; ") }, body: corpo instanceof Uint8Array ? corpo : corpo && JSON.stringify(corpo) } as RequestInit, { DB, REMETENTE: "x", GOOGLE_ID: "id", GOOGLE_SEGREDO: "chave", EQUIPE: "outra@x.com, Dona@X.com" } as any);
+      for (const b of r.headers.getSetCookie()) { const [, nome, valor] = b.match(/^(\w+)=([^;]*)/)!; valor ? biscoitos.set(nome, valor) : biscoitos.delete(nome); }
+      return { status: r.status, para: r.headers.get("location"), d: (r.headers.get("content-type")?.includes("json") ? await r.json() : new Uint8Array(await r.arrayBuffer())) as any };
     };
   };
   return { db, pessoa };
@@ -44,7 +46,7 @@ async function cliente(loja: ReturnType<typeof pizzaria>, email: string) {
   const f = loja.pessoa();
   const { pedido } = (await f("POST", "/codigo", { email })).d;
   assert.deepEqual((await f("POST", "/entrar", { pedido, codigo })).d, { cadastro: true });
-  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido })).status, 201);
+  assert.equal((await f("POST", "/cadastro", CADASTRO)).status, 201);
   return f;
 }
 const PIZZA = pizzaria().db.prepare("SELECT * FROM itens ORDER BY id LIMIT 1").get() as unknown as Item;
@@ -75,11 +77,13 @@ test("código errado não entra, acaba em 5 tentativas e vence em 10 minutos", a
 test("cadastro só com o código confirmado, uma vez, e depois entra direto", async () => {
   const loja = pizzaria(), f = loja.pessoa();
   const { pedido } = (await f("POST", "/codigo", { email: "Ana@X.com" })).d;
-  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido })).status, 409);
+  assert.equal((await f("POST", "/cadastro", CADASTRO)).status, 409);
   await f("POST", "/entrar", { pedido, codigo });
-  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido, cep: "1" })).status, 400);
-  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido })).status, 201);
-  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, pedido })).status, 409);
+  assert.deepEqual((await f("GET", "/eu")).d, { novo: { email: "ana@x.com", nome: "" } });
+  assert.equal((await loja.pessoa()("POST", "/cadastro", { ...CADASTRO, pedido, email: "ana@x.com" })).status, 409); // outro navegador
+  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, cep: "1" })).status, 400);
+  assert.equal((await f("POST", "/cadastro", CADASTRO)).status, 201);
+  assert.equal((await f("POST", "/cadastro", CADASTRO)).status, 409);
   const { d } = await f("GET", "/eu");
   assert.deepEqual([d.email, d.telefone, d.enderecos[0].cep], ["ana@x.com", "19912345678", "13450000"]);
   await f("POST", "/sair", {});
@@ -87,6 +91,69 @@ test("cadastro só com o código confirmado, uma vez, e depois entra direto", as
   const outro = (await f("POST", "/codigo", { email: "ana@x.com" })).d.pedido;
   assert.deepEqual((await f("POST", "/entrar", { pedido: outro, codigo })).d, { cadastro: false });
   assert.equal((await f("GET", "/eu")).d.nome, "Ana Lima");
+});
+
+type Pessoa = ReturnType<ReturnType<typeof pizzaria>["pessoa"]>;
+const ida = async (f: Pessoa, volta = "") => new URL((await f("GET", `/google?volta=${encodeURIComponent(volta)}`)).para!);
+const volta = async (f: Pessoa, state: string | null) => (await f("GET", `/google/volta?code=abc&state=${state}`)).para;
+
+test("com o Google, quem é novo completa o cadastro e quem já tem conta entra nela", async () => {
+  const loja = pizzaria(), f = loja.pessoa();
+  google = { email: "Ana@X.com", email_verified: true, name: "Ana do Google" };
+  const { origin, searchParams: q } = await ida(f, "/pedido");
+  assert.deepEqual([origin, q.get("client_id"), q.get("redirect_uri"), q.get("scope")], ["https://accounts.google.com", "id", "http://x/api/google/volta", "openid email profile"]);
+  assert.equal(await volta(f, q.get("state")), "/pedido");
+  assert.deepEqual([troca.get("code"), troca.get("client_secret"), troca.get("redirect_uri")], ["abc", "chave", q.get("redirect_uri")]);
+  assert.equal(createHash("sha256").update(troca.get("code_verifier")!).digest("base64url"), q.get("code_challenge"));
+  assert.deepEqual((await f("GET", "/eu")).d, { novo: { email: "ana@x.com", nome: "Ana do Google" } });
+  assert.equal((await f("POST", "/pedidos", compra())).status, 401); // sem cadastro ainda não pede
+  assert.equal((await f("POST", "/cadastro", { ...CADASTRO, email: "dona@x.com" })).status, 201); // o e-mail mandado pelo navegador não vale
+  assert.deepEqual([(await f("GET", "/eu")).d.email, (await f("GET", "/eu")).d.equipe], ["ana@x.com", false]);
+
+  const bia = await cliente(loja, "bia@x.com"), outra = loja.pessoa(); // a conta feita por código é a mesma
+  await bia("POST", "/pedidos", compra());
+  google = { email: "bia@x.com", email_verified: true, name: "Outro Nome" };
+  await volta(outra, (await ida(outra)).searchParams.get("state"));
+  assert.equal((await outra("GET", "/eu")).d.nome, "Ana Lima");
+  assert.equal((await outra("GET", "/pedidos")).d.length, 1);
+});
+
+test("volta do Google forjada, repetida, sem e-mail confirmado ou recusada não entra", async () => {
+  const loja = pizzaria(), f = loja.pessoa(), RUIM = "/perfil?google=falhou";
+  await cliente(loja, "ana@x.com");
+  google = { email: "ana@x.com", email_verified: true };
+  assert.equal(await volta(f, "x"), RUIM); // não começou aqui
+  const state = (await ida(f)).searchParams.get("state");
+  assert.equal(await volta(loja.pessoa(), state), RUIM); // outro navegador
+  assert.equal(await volta(f, "x"), RUIM);
+  assert.equal(await volta(f, state), RUIM); // a tentativa errada gastou a ida
+  google.email_verified = false;
+  assert.equal(await volta(f, (await ida(f)).searchParams.get("state")), RUIM);
+  google = null;
+  assert.equal(await volta(f, (await ida(f, "/painel")).searchParams.get("state")), "/painel?google=falhou");
+  await ida(f, "/pedido");
+  assert.equal((await f("GET", "/google/volta?error=access_denied")).para, "/pedido"); // desistiu: sem aviso
+  for (const fora of ["https://mau.com", "//mau.com", "/pedido/../x", ""]) { google = { email: "nova@x.com", email_verified: true }; assert.equal(await volta(f, (await ida(f, fora)).searchParams.get("state")), "/perfil", fora); }
+  assert.equal(loja.db.prepare("SELECT count(*) n FROM sessoes").get()!.n, 1);
+});
+
+test("cadastro aberto vence em uma hora, e sair desiste dele", async () => {
+  const loja = pizzaria(), f = loja.pessoa();
+  google = { email: "ana@x.com", email_verified: true };
+  const entra = async () => volta(f, (await ida(f)).searchParams.get("state"));
+  await entra();
+  await f("POST", "/sair", {});
+  assert.equal((await f("GET", "/eu")).d, null);
+  assert.equal(loja.db.prepare("SELECT count(*) n FROM cadastros").get()!.n, 0);
+  await entra();
+  mock.timers.setTime(SABADO + 3_601_000);
+  assert.equal((await f("GET", "/eu")).d, null);
+  assert.equal((await f("POST", "/cadastro", CADASTRO)).status, 409);
+});
+
+test("sem as chaves do Google ninguém entra por ele", async () => {
+  const r = await servidor.request("http://x/api/google?email=dona@x.com", {}, { EQUIPE: "dona@x.com" } as any);
+  assert.deepEqual([r.headers.get("location"), r.headers.get("set-cookie")], ["/perfil?google=falhou", null]);
 });
 
 test("telefone com o zero do DDD ou o 55 na frente é guardado sem eles", async () => {
@@ -222,9 +289,10 @@ test("código fora da resposta e de uso único, sessão que vence, origem confer
 test("apagar a conta leva tudo da pessoa e nada dos outros", async () => {
   const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), bia = await cliente(loja, "bia@x.com");
   for (const f of [ana, bia]) assert.equal((await f("POST", "/pedidos", compra())).status, 201);
+  loja.db.prepare("INSERT INTO cadastros VALUES ('a', 'ana@x.com', 'Ana', 0), ('b', 'caio@x.com', 'Caio', 0)").run(); // começados em outro aparelho
   assert.equal((await ana("DELETE", "/eu")).status, 200);
   assert.equal((await ana("GET", "/eu")).d, null);
-  for (const t of ["clientes", "enderecos", "pedidos", "sessoes"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
+  for (const t of ["clientes", "enderecos", "pedidos", "sessoes", "cadastros"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
   assert.equal((await bia("GET", "/pedidos")).d.length, 1);
   assert.equal((await loja.pessoa()("DELETE", "/eu")).status, 401);
 });

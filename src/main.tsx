@@ -10,6 +10,9 @@ import { Pedido } from "./Pedido.tsx";
 import { Perfil } from "./Perfil.tsx";
 import { Site } from "./Site.tsx";
 
+// Voltou do Google ou do WhatsApp para a página que o navegador tinha guardado: a conta e o carrinho dela podem ser antigos.
+addEventListener("pageshow", (e) => e.persisted && location.reload());
+
 createRoot(document.getElementById("app")!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user" transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}>

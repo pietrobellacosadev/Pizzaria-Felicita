@@ -9,6 +9,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   const { origin, pathname } = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (e.request.mode === "navigate" && pathname.startsWith("/api/")) return; // a ida e a volta do Google não são páginas do site
   if (e.request.mode === "navigate") return e.respondWith(daRede(e.request, "/")); // toda página do site é o mesmo arquivo
   if (origin === location.origin && /^\/(marca\/|api\/cardapio$)/.test(pathname)) return e.respondWith(daRede(e.request, e.request)); // mudam sem mudar de nome
   if ((origin === location.origin && /^\/(assets|api\/fotos)\//.test(pathname)) || origin === "https://images.unsplash.com") e.respondWith(daCaixa(e.request));

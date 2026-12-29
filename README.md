@@ -45,7 +45,7 @@ Site da Pizzaria Felicità, de Santa Bárbara d'Oeste (SP), para delivery e reti
 | **Pizzaria** | Criar seções e itens, mudar a ordem, preços e fotos, e marcar o que esgotou, em `/painel` |
 
 - O endereço se preenche sozinho pelo CEP.
-- A entrada é por um código enviado ao e-mail, sem senha.
+- A entrada é com o Google ou por um código enviado ao e-mail, sem senha nova.
 - Fora do horário o cliente monta o pedido, e o envio abre junto com a pizzaria.
 - Sem internet, o cardápio que já foi aberto continua aparecendo.
 
@@ -59,7 +59,7 @@ npm run db
 npm run dev
 ```
 
-Abre em http://localhost:5176. No computador o código de entrada aparece na própria tela, sem e-mail, e dá para pedir com a pizzaria fechada. Para abrir o painel, crie uma conta com `pizzaria@exemplo.com`.
+Abre em http://localhost:5176. No computador o código de entrada aparece na própria tela, sem e-mail, e dá para pedir com a pizzaria fechada. O botão do Google entra como `pizzaria@exemplo.com`, que abre o painel (na primeira vez, complete o cadastro); para usar o Google de verdade, ponha `GOOGLE_ID` e `GOOGLE_SEGREDO` em um arquivo `.dev.vars`.
 
 | Comando | O que faz |
 | --- | --- |
@@ -95,25 +95,29 @@ Uma vez só, para outra conta da Cloudflare:
 
 1. Crie o banco com `npx wrangler d1 create pizzaria-felicita` e ponha o id em `wrangler.jsonc`.
 2. Crie o projeto com `npx wrangler pages project create pizzaria-felicita --production-branch main`.
-3. Cadastre os dois segredos do projeto:
+3. No [Google Cloud](https://console.cloud.google.com/auth/clients), crie um cliente do tipo "Aplicativo da Web". Em "URIs de redirecionamento autorizados", ponha `https://SEU-SITE/api/google/volta` e, para testar no computador, `http://localhost:5176/api/google/volta`. Em "Público-alvo", publique o aplicativo.
+4. Cadastre os segredos do projeto:
    - `npx wrangler pages secret put RESEND_SEGREDO`: a chave do [Resend](https://resend.com), que envia o código de entrada.
+   - `npx wrangler pages secret put GOOGLE_ID`: o ID do cliente criado no Google.
+   - `npx wrangler pages secret put GOOGLE_SEGREDO`: a chave secreta dele, que o Google só mostra uma vez.
    - `npx wrangler pages secret put EQUIPE`: os e-mails de quem abre o painel, separados por vírgula.
-4. Rode `npm run deploy`. Segredo novo ou trocado só vale depois de publicar de novo.
-5. Se o endereço do site for outro, troque-o em `og:image`, no `index.html`, e publique de novo. É a imagem que aparece quando alguém manda o link.
+5. Rode `npm run deploy`. Segredo novo ou trocado só vale depois de publicar de novo.
+6. Se o endereço do site for outro, troque-o no cliente do Google e em `og:image`, no `index.html`, e publique de novo. É a imagem que aparece quando alguém manda o link.
 
 Antes de divulgar para os clientes:
 
 - **Domínio no Resend.** O remetente de teste só entrega para o dono da conta do Resend. Confirme um domínio lá e troque `REMETENTE` em `wrangler.jsonc`.
 - **Limite de e-mails.** O plano grátis manda 100 por dia, e o site para em 90. Ao mudar de plano, suba o número em `worker/index.ts`.
-- **Cardápio de verdade.** Entre em `/painel` e troque os itens de exemplo. Na primeira vez, crie a conta com um e-mail que está em `EQUIPE`.
+- **Cardápio de verdade.** Entre em `/painel` e troque os itens de exemplo. Na primeira vez, entre com um e-mail que está em `EQUIPE`.
 
 ## Segurança e privacidade
 
 - O site guarda nome, telefone, e-mail, endereços e pedidos, só para atender o cliente. Quem quiser sair apaga tudo no perfil.
+- Do Google o site guarda só nome e e-mail, e só aceita e-mail que o Google confirmou. A mesma pessoa cai na mesma conta pelos dois caminhos.
 - O código vale 10 minutos, serve uma vez e aceita 5 tentativas. Há limite de códigos por e-mail, por conexão e por dia.
 - O preço do pedido é sempre o do banco, nunca o que o navegador mandou.
 - O banco guarda só o resumo criptográfico dos códigos e dos acessos, e nenhum segredo fica neste repositório.
-- Serviços de fora: Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
+- Serviços de fora: Google (entrada), Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
 
 ## Marca e imagens
 

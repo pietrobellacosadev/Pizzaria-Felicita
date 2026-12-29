@@ -52,7 +52,7 @@
 @keyframes surge { from { opacity: 0; } }
 @keyframes digito { from { opacity: 0; transform: translateY(0.4rem) scale(0.6); } }
 @keyframes treme { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-@media (prefers-reduced-motion: reduce) { .digito, .treme { animation: none; } .botao, .vazado, .borda, .texto, .vidro-botao, .opcao, .marca { transition-property: background-color, border-color, color, opacity !important; } }
+@media (prefers-reduced-motion: reduce) { .digito, .treme { animation: none; } .botao, .google, .vazado, .borda, .texto, .vidro-botao, .opcao, .marca { transition-property: background-color, border-color, color, opacity !important; } }
 
 /* A logo se monta: a faixa abre do meio, o nome é escrito, os pingos pulam. Só `transform` e `opacity`, que a placa de vídeo move sozinha. */
 @keyframes desce { to { transform: translateY(140px); } }
@@ -102,16 +102,20 @@
   .friso::after { content: ""; display: block; width: 8.5rem; height: 0.85rem; margin-top: 0.9rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 16' fill='%23c9a24e'%3E%3Cpath d='M0 7.400h64v1.200H0zM96 7.400h64v1.200H96zM80 0l2.200 5.800L88 8l-5.800 2.200L80 16l-2.200-5.800L72 8l5.800-2.200z'/%3E%3C/svg%3E") center / contain no-repeat; }
   .friso.text-center::after, .text-center > .friso::after { margin-inline: auto; }
   /* Afunda na hora em que é tocado e volta como mola. */
-  .botao, .vazado, .borda, .texto, .vidro-botao, .opcao { transition: background-color 0.3s, border-color 0.3s, color 0.3s, opacity 0.3s, box-shadow 0.3s, transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
-  :is(.botao, .vazado, .borda, .texto, .vidro-botao):active:not(:disabled) { transform: scale(0.95); transition-duration: 0.3s, 0.3s, 0.3s, 0.3s, 0.3s, 0.1s; }
+  .botao, .google, .vazado, .borda, .texto, .vidro-botao, .opcao { transition: background-color 0.3s, border-color 0.3s, color 0.3s, opacity 0.3s, box-shadow 0.3s, transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
+  :is(.botao, .google, .vazado, .borda, .texto, .vidro-botao):active:not(:disabled) { transform: scale(0.95); transition-duration: 0.3s, 0.3s, 0.3s, 0.3s, 0.3s, 0.1s; }
   .opcao:active { transform: scale(0.985); }
   .botao { @apply inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full bg-vinho px-7 text-center font-semibold text-white; }
   .botao:disabled:not([aria-busy="true"]) { @apply bg-tinta/12 text-cinza; }
   .botao.zap { @apply bg-verde; }
+  /* Cores que o Google pede no botão dele, iguais nos dois temas. */
+  .google { @apply relative inline-flex min-h-13 items-center justify-center rounded-full border border-[#747775] bg-white px-7 font-semibold text-[#1f1f1f]; }
+  .google .giro { border-color: rgb(31 31 31 / 0.2); border-top-color: #1f1f1f; }
   .vazado { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-tinta/30 px-6 font-semibold; }
   /* No toque o "passar o mouse" ficaria preso depois de soltar. */
   @media (hover: hover) {
     .botao:hover:not(:disabled) { background: #a01425; box-shadow: 0 10px 22px -10px rgb(133 14 28 / 0.6); }
+    .google:hover { background: #f7f8f8; box-shadow: 0 10px 22px -10px rgb(31 31 31 / 0.4); }
     .botao.zap:hover:not(:disabled) { background: #256139; box-shadow: 0 10px 22px -10px rgb(27 68 42 / 0.6); }
     .vazado:hover { @apply bg-tinta/6; }
     .borda:hover { @apply border-vinho bg-vinho text-white; }
