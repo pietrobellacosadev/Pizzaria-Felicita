@@ -122,7 +122,7 @@ export function LigarAvisos({ texto }: { texto: string }) {
       <p className="text-balance">{texto}</p>
       {avisos === "instalar" ? <p className="text-base text-cinza">No iPhone, as notificações chegam com o app instalado. {comoInstalar}</p>
         : avisos === "negados" ? <p className="text-base text-cinza">As notificações estão bloqueadas para este site. Para ligar, abra as configurações do navegador e permita.</p>
-          : <button type="button" disabled={ocupado} onClick={() => executar(pede)} className="vazado w-full"><Icone nome="sino" />Ligar notificações</button>}
+          : <button type="button" disabled={ocupado} onClick={() => executar(pede)} className="vazado w-full"><Icone nome="sino" />{ocupado ? "Ligando…" : "Ligar notificações"}</button>}
       <Erro>{erro}</Erro>
     </div>
   );

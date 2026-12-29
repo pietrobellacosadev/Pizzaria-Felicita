@@ -30,6 +30,10 @@ Site da Pizzaria Felicità, de Santa Bárbara d'Oeste (SP), para delivery e reti
 | :---: | :---: | :---: | :---: |
 | <img src="docs/inicio-celular.webp" alt="Página inicial no celular" width="200"> | <img src="docs/cardapio.webp" alt="Cardápio com as seções no alto" width="200"> | <img src="docs/item.webp" alt="Pizza aberta, com observação e quantidade" width="200"> | <img src="docs/pedido.webp" alt="Itens do pedido e total" width="200"> |
 
+**Acompanhar o pedido**
+
+![As etapas do pedido: enviado, no forno, a caminho e entregue](docs/acompanhar.webp)
+
 **Painel da pizzaria**
 
 ![Painel com os itens do cardápio e a chave de esgotado](docs/painel.webp)
@@ -41,11 +45,12 @@ Site da Pizzaria Felicità, de Santa Bárbara d'Oeste (SP), para delivery e reti
 | Quem | O quê |
 | --- | --- |
 | **Visitante** | Ver o cardápio e montar o carrinho, que fica guardado no aparelho |
-| **Cliente** | Escolher entrega ou retirada, enviar o pedido pelo WhatsApp, guardar endereços, ver os pedidos anteriores e apagar a conta |
-| **Pizzaria** | Criar seções e itens, mudar a ordem, preços e fotos, e marcar o que esgotou, em `/painel` |
+| **Cliente** | Escolher entrega ou retirada, enviar o pedido pelo WhatsApp, acompanhar cada etapa, confirmar que recebeu, guardar endereços, ver os pedidos anteriores e apagar a conta |
+| **Pizzaria** | Aceitar o pedido com o tempo de preparo e de entrega, avisar que saiu e, se quiser, avisar também pelo WhatsApp. Criar seções e itens, mudar a ordem, preços e fotos, e marcar o que esgotou, em `/painel` |
 
 - O endereço se preenche sozinho pelo CEP.
 - A entrada é com o Google ou por um código enviado ao e-mail, sem senha nova.
+- Quem liga as notificações recebe um aviso a cada etapa. A pizzaria recebe quando chega pedido novo e quando o cliente confirma. No iPhone, só com o aplicativo instalado.
 - Fora do horário o cliente monta o pedido, e o envio abre junto com a pizzaria.
 - Sem internet, o cardápio que já foi aberto continua aparecendo.
 
@@ -85,6 +90,9 @@ Abre em http://localhost:5176. No computador o código de entrada aparece na pr�
 | --- | --- |
 | Seções, itens, preços e fotos do cardápio | `/painel`, no próprio site |
 | WhatsApp, endereço, dias e horário | `compartilhado/loja.ts` |
+| Link de avaliação no Google (vazio, o convite para avaliar não aparece) | `AVALIAR`, em `compartilhado/loja.ts` |
+| Texto de cada etapa e dos avisos | `recado`, em `compartilhado/pedido.ts` |
+| Desenhos de cada etapa | `src/Cenas.tsx` |
 | Texto que chega no WhatsApp | `compartilhado/pedido.ts` |
 | Fotos da página inicial e da entrada | `src/Inicio.tsx` e `src/Perfil.tsx` |
 | Cores e letras | `src/estilo.css` |
@@ -108,6 +116,8 @@ Antes de divulgar para os clientes:
 
 - **Domínio no Resend.** O remetente de teste só entrega para o dono da conta do Resend. Confirme um domínio lá e troque `REMETENTE` em `wrangler.jsonc`.
 - **Limite de e-mails.** O plano grátis manda 100 por dia, e o site para em 90. Ao mudar de plano, suba o número em `worker/index.ts`.
+- **Notificações.** Em cada aparelho da pizzaria, abra `/painel` e toque em "Ligar notificações". As chaves delas são criadas sozinhas no primeiro uso e ficam no banco.
+- **Avaliação no Google.** Quando a pizzaria tiver o perfil no Google, cole o link em `AVALIAR`.
 - **Cardápio de verdade.** Entre em `/painel` e troque os itens de exemplo. Na primeira vez, entre com um e-mail que está em `EQUIPE`.
 
 ## Segurança e privacidade
@@ -117,7 +127,8 @@ Antes de divulgar para os clientes:
 - O código vale 10 minutos, serve uma vez e aceita 5 tentativas. Há limite de códigos por e-mail, por conexão e por dia.
 - O preço do pedido é sempre o do banco, nunca o que o navegador mandou.
 - O banco guarda só o resumo criptográfico dos códigos e dos acessos, e nenhum segredo fica neste repositório.
-- Serviços de fora: Google (entrada), Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
+- As notificações vão cifradas de ponta a ponta para o aparelho, e sair da conta desliga as dele.
+- Serviços de fora: o serviço de notificações do navegador de cada um, Google (entrada), Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
 
 ## Marca e imagens
 

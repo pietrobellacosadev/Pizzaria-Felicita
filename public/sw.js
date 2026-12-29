@@ -15,6 +15,26 @@ self.addEventListener("fetch", (e) => {
   if ((origin === location.origin && /^\/(assets|api\/fotos)\//.test(pathname)) || origin === "https://images.unsplash.com") e.respondWith(daCaixa(e.request));
 });
 
+// Cada etapa do pedido troca a notificação da anterior; para a pizzaria, cada pedido fica com a sua. As telas abertas releem na hora.
+self.addEventListener("push", (e) => {
+  const { titulo, texto, rota } = e.data.json();
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(titulo, { body: texto, icon: "/marca/icone-192.png", badge: "/marca/aviso.png", lang: "pt-BR", tag: rota === "/painel" ? titulo : rota, renotify: true, data: rota }),
+    self.clients.matchAll({ type: "window" }).then((telas) => telas.forEach((t) => t.postMessage("mudou"))),
+  ]));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const rota = e.notification.data;
+  e.waitUntil((async () => {
+    const telas = await self.clients.matchAll({ type: "window" }), nela = telas.find((t) => new URL(t.url).pathname === rota);
+    if (nela) return nela.focus();
+    if (!telas.length) return self.clients.openWindow(rota);
+    const tela = await telas[0].focus();
+    return tela.navigate(rota);
+  })().catch(() => self.clients.openWindow(rota)));
+});
+
 async function daRede(pedido, chave) {
   const caixa = await caches.open(CAIXA);
   try {

@@ -8,10 +8,12 @@ const PARTES: [string, string[]][] = [
     "Nome, telefone, e-mail, endereços de entrega e os pedidos que você faz pelo site.",
     "Se você entra com o Google, recebemos dele só seu nome e seu e-mail. A senha nunca passa por nós.",
     "Se você pede um código por e-mail, guardamos também o endereço de internet da sua conexão, para barrar abusos.",
+    "O horário de cada etapa do pedido, e se você disse que recebeu e que avaliou.",
+    "Se você liga as notificações, um endereço que o navegador cria para este aparelho. Ele não diz quem você é nem onde está.",
     "O site não recebe pagamento e não guarda dados de cartão.",
   ]],
   ["Para que usamos", [
-    "Para abrir sua conta, preparar e entregar seus pedidos e mostrar seu histórico.",
+    "Para abrir sua conta, preparar e entregar seus pedidos, avisar em que etapa eles estão e mostrar seu histórico.",
     "Não vendemos seus dados e não usamos para propaganda. Isso vale também para o que vem do Google.",
   ]],
   ["Quem participa", [
@@ -20,11 +22,13 @@ const PARTES: [string, string[]][] = [
     "Resend envia o código por e-mail.",
     "ViaCEP e BrasilAPI recebem o CEP para achar a rua.",
     "Unsplash fornece algumas fotos.",
+    "As notificações passam pelo serviço do seu navegador (Google, Apple, Mozilla ou Microsoft), com o texto cifrado: só o seu aparelho consegue ler.",
     "O pedido é enviado por você no WhatsApp, e a conversa segue as regras dele.",
   ]],
   ["Por quanto tempo", [
     "Conta, endereços e pedidos ficam até você apagar.",
     "Os registros dos códigos são apagados depois de um dia. Um cadastro que não foi terminado vale por uma hora e depois é apagado.",
+    "O endereço das notificações é apagado quando você sai da conta.",
     "Sua entrada fica aberta por 90 dias neste aparelho, com um cookie que serve só para isso. O carrinho e a escolha do tema ficam guardados no próprio aparelho.",
   ]],
 ];
