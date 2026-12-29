@@ -1,9 +1,10 @@
 import { Dialog, SegmentedControl } from "glisse";
 import { AnimatePresence, useIsPresent } from "motion/react";
 import * as m from "motion/react-m";
-import { type ChangeEvent, type FormEvent, type ReactNode, type Ref, useEffect, useState, useLayoutEffect, useRef } from "react";
+import { type ChangeEvent, type FormEvent, type ReactNode, type Ref, useEffect, useId, useState, useLayoutEffect, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { etapa, formaDePagar, hora, type Pedido, reais, recado, telefone } from "../compartilhado/pedido.ts";
+import { embaralha } from "../compartilhado/senha.ts";
 import { ACESSO, api, type Endereco, type Eu, useAcao } from "./api.ts";
 import { useConta } from "./Site.tsx";
 import { Campo, CHEGA, Enviar, Erro, Estica, Falha, FotoDaCapa, MOLA, rolagem, Surge, Topo } from "./ui.tsx";
@@ -17,6 +18,22 @@ const CamposDaPessoa = ({ eu, autoFocus }: { eu: { nome?: string; telefone?: str
     <Campo nome="Telefone com DDD" name="telefone" defaultValue={eu.telefone && telefone(eu.telefone)} required type="tel" pattern="\D*((5\D*5|0)\D*)?(\d\D*){10,11}" title="Coloque o DDD e o número." maxLength={30} autoComplete="tel-national" placeholder="(19) 91234-5678" />
   </div>
 );
+
+/** O botão mostra o que foi digitado, no lugar de pedir a senha duas vezes. */
+function CampoDaSenha({ nome, nova, ...resto }: { nome: string; nova?: boolean; name: string; defaultValue?: string; autoFocus?: boolean }) {
+  const [aberta, setAberta] = useState(false);
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-base font-medium">{nome}</label>
+      <div className="relative">
+        <input id={id} type={aberta ? "text" : "password"} className="campo pr-24" required pattern={nova ? ".{8,}" : undefined} title={nova ? "Use pelo menos 8 caracteres." : undefined} maxLength={200} autoComplete={nova ? "new-password" : "current-password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby={nova ? `${id}-dica` : undefined} {...resto} />
+        <button type="button" aria-pressed={aberta} aria-label="Mostrar a senha" aria-controls={id} onClick={() => setAberta(!aberta)} className="absolute inset-y-0 right-0 rounded-xl px-3.5 text-base font-semibold text-acento">{aberta ? "Ocultar" : "Mostrar"}</button>
+      </div>
+      {nova && <p id={`${id}-dica`} className="text-base text-cinza">Pelo menos 8 caracteres.</p>}
+    </div>
+  );
+}
 
 const comTraco = (cep = "") => cep.replace(/\D/g, "").slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2");
 const consulta = (url: string) => fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : Promise.reject()));
@@ -136,7 +153,7 @@ function Google({ guarda }: { guarda: () => void }) {
     : <a href={`/api/google?volta=${pathname}`} aria-busy={indo} onClick={(e) => (guarda(), setIndo(!(e.ctrlKey || e.metaKey || e.shiftKey)))} className="google"><span className="rotulo flex items-center gap-2.5"><LogoGoogle />Continuar com o Google</span>{indo && <span aria-hidden className="giro" />}</a>;
 }
 
-/** Com o Google, ou com um código que confirma que o e-mail é da pessoa. Criar conta pede os dados em etapas curtas. */
+/** Com o Google, ou com e-mail e senha. O código só confirma que o e-mail é da pessoa, ao criar a conta e ao trocar a senha esquecida. Criar conta pede os dados em etapas curtas. */
 export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2"; frase: string }) {
   const { novo, recarregar, erroDaConta } = useConta();
   const [busca, setBusca] = useSearchParams();
@@ -144,8 +161,9 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   const [antes] = useState(acessoAberto);
   const [modo, setModo] = useState(antes?.modo ?? "entrar");
   const [passoEscolhido, setPasso] = useState<Passo>(antes?.passo ?? "dados");
+  const [senha, setSenha] = useState(""); // nunca vai para o sessionStorage: se a página recarregar, é digitada de novo
   // Com o e-mail confirmado só falta o cadastro; sem ele, não há como estar nas etapas que vêm depois.
-  const passo: Passo = novo ? (passoEscolhido === "endereco" ? "endereco" : "pessoa") : passoEscolhido === "pessoa" || (passoEscolhido === "endereco" && modo === "entrar") ? "dados" : passoEscolhido;
+  const passo: Passo = novo ? (passoEscolhido === "endereco" ? "endereco" : "pessoa") : passoEscolhido === "pessoa" || (passoEscolhido === "endereco" && !(modo === "criar" && senha)) ? "dados" : passoEscolhido;
   const [dados, setDados] = useState(antes?.dados ?? {}); // o que já foi digitado, para não pedir duas vezes
   const [envio, setEnvio] = useState<Acesso["envio"]>(antes?.envio ?? { pedido: "" });
   const [ate, setAte] = useState(antes?.ate ?? 0);
@@ -159,18 +177,20 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   }, [modo, passo, dados, envio, ate]);
   // A sessão pode ter aberto numa tentativa cuja resposta se perdeu: relê a conta antes de mostrar a recusa.
   const confere = async (e: unknown): Promise<never> => { await recarregar(); throw e; };
-  const cria = modo === "criar", { pedido } = envio;
-  const manda = async (email: string) => (setEnvio(await api("/codigo", { email })), setAte(Date.now() + 600_000), setPasso("codigo"));
+  const cria = modo === "criar", esqueceu = modo === "esqueci", { pedido } = envio;
+  const manda = async (email: string, s = senha) => (setEnvio(await api("/codigo", { email, senha: await embaralha(email, s) })), setAte(Date.now() + 600_000), setPasso("codigo"));
   const enviar = (e: FormEvent<HTMLFormElement>) => {
-    const d = { ...dados, ...(campos(e) as Record<string, string>) };
+    const { senha: s = senha, ...digitados } = campos(e) as Record<string, string>, d: Record<string, string> = { ...dados, ...digitados };
     setDados(d);
+    setSenha(s);
     setAviso("");
     setRumo(1);
     if (busca.has("google")) setBusca({}, { replace: true }); // o aviso já foi lido
     executar(async () => {
       if (passo === "pessoa" || (passo === "dados" && cria)) return setAte(Date.now() + 3_600_000), setPasso("endereco");
-      if (passo === "dados" || (passo === "endereco" && !novo)) return manda(d.email);
-      if (passo === "endereco") await api("/cadastro", d).catch(confere);
+      if ((passo === "dados" && esqueceu) || (passo === "endereco" && !novo)) return manda(d.email, s);
+      if (passo === "dados") await api("/entrar/senha", { email: d.email, senha: await embaralha(d.email, s) });
+      else if (passo === "endereco") await api("/cadastro", d).catch(confere);
       else {
         // Se a resposta do código certo se perdeu, a segunda tentativa é recusada, mas o cadastro já está aberto.
         const r = await api<{ cadastro: boolean }>("/entrar", { codigo: d.codigo, pedido }).catch(async (e) => { if (!(await recarregar())) throw e; });
@@ -195,7 +215,10 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   const caixa = useRef<HTMLDivElement>(null);
   const mostra = (behavior: ScrollBehavior) => caixa.current && caixa.current.getBoundingClientRect().top < 0 && caixa.current.scrollIntoView({ behavior });
   useLayoutEffect(() => void mostra(rolagem()), [passo]);
-  const digitado = () => ({ ...dados, ...(Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>) });
+  const digitado = () => {
+    const { senha: _, ...d } = Object.fromEntries(new FormData(caixa.current!.querySelector("form")!)) as Record<string, string>;
+    return { ...dados, ...d };
+  };
   /** Ir ao Google sai do site: na volta, o que já foi digitado continua no lugar. */
   const guarda = () => {
     try {
@@ -207,7 +230,8 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
     setDados(digitado());
     setErro("");
     setAviso("");
-    setRumo(passo === "dados" && outroModo === "criar" ? 1 : -1);
+    setRumo(passo === "dados" && outroModo !== "entrar" ? 1 : -1);
+    if (outroModo !== modo) setSenha(""); // a de entrar e a nova são campos diferentes
     setModo(outroModo);
     setPasso(para);
     if (para === "dados") setEnvio({ pedido: "" });
@@ -216,15 +240,15 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
   const etapa = etapas.indexOf(passo) + 1;
   const email = <strong className="block font-semibold wrap-anywhere text-tinta">{novo?.email ?? dados.email}</strong>;
   const [titulo, texto, botao] = {
-    dados: cria ? ["Crie sua conta", "É uma vez só, sem senha para decorar.", "Continuar"] : ["Entre na sua conta", frase, "Receber código"],
+    dados: cria ? ["Crie sua conta", "É uma vez só. Depois é só entrar.", "Continuar"] : esqueceu ? ["Crie uma senha nova", "Serve também para quem ainda não tem uma. Mandamos um código para confirmar que o e-mail é seu.", "Receber código"] : ["Entre na sua conta", frase, "Entrar"],
     pessoa: ["Falta pouco", <>Ainda não há conta com {email} Complete seus dados para criar.</>, "Continuar"],
     endereco: ["Onde entregamos?", "Digite o CEP, e a rua aparece sozinha.", novo ? "Criar conta" : "Continuar"],
-    codigo: ["Confira seu e-mail", <>Mandamos um código para {email} Olhe também no spam.</>, cria ? "Criar conta" : "Entrar"],
+    codigo: ["Confira seu e-mail", <>Mandamos um código para {email} Olhe também no spam.</>, cria ? "Criar conta" : "Salvar e entrar"],
   }[passo];
   return (
     <div ref={caixa} className="w-full max-w-md scroll-mt-24 rounded-3xl border border-linha bg-cartao p-5 text-tinta min-[400px]:p-6 sm:p-9">
       <div className="@container">
-        <Surge se={passo === "dados"}><div className="pb-7"><SegmentedControl aria-label="Entrar ou criar conta" className="escolha" inert={ocupado} value={modo} onValueChange={(v) => vai("dados", v)} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} /></div></Surge>
+        <Surge se={passo === "dados" && !esqueceu}><div className="pb-7"><SegmentedControl aria-label="Entrar ou criar conta" className="escolha" inert={ocupado} value={modo} onValueChange={(v) => vai("dados", v)} items={[{ value: "entrar", label: "Entrar" }, { value: "criar", label: "Criar conta" }]} /></div></Surge>
         <Surge se={etapa}>
           <div className="pb-4 text-center">
             <p className="text-base text-cinza">Etapa {etapa || 1} de {etapas.length || 3}</p>
@@ -239,9 +263,10 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
                   <Titulo className={`text-4xl! leading-none! wrap-anywhere sm:text-[2.5rem]! ${etapa ? "" : "friso"}`}>{titulo}</Titulo>
                   <p className={`text-balance text-cinza ${etapa ? "mt-3" : "mt-4"}`}>{texto}</p>
                 </div>
-                {passo === "dados" && <><Google guarda={guarda} /><p className="flex items-center gap-3 text-base text-cinza before:h-px before:flex-1 before:bg-linha after:h-px after:flex-1 after:bg-linha">ou com seu e-mail</p></>}
+                {passo === "dados" && !esqueceu && <><Google guarda={guarda} /><p className="flex items-center gap-3 text-base text-cinza before:h-px before:flex-1 before:bg-linha after:h-px after:flex-1 after:bg-linha">ou com seu e-mail</p></>}
                 {((passo === "dados" && cria) || passo === "pessoa") && <CamposDaPessoa eu={{ ...dados, nome: dados.nome || novo?.nome }} autoFocus={passo === "pessoa"} />}
-                {passo === "dados" && <Campo nome="E-mail" name="email" type="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Confira o e-mail." required autoComplete="email" maxLength={200} defaultValue={dados.email} placeholder="voce@exemplo.com" />}
+                {passo === "dados" && <Campo autoFocus={esqueceu} nome="E-mail" name="email" type="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Confira o e-mail." required autoComplete="username" maxLength={200} defaultValue={dados.email} placeholder="voce@exemplo.com" />}
+                {passo === "dados" && <CampoDaSenha nome={esqueceu ? "Senha nova" : "Senha"} name="senha" nova={cria || esqueceu} defaultValue={senha} />}
                 {passo === "endereco" && <CamposDoEndereco e={dados} autoFocus />}
                 {passo === "codigo" && (
                   <>
@@ -253,23 +278,29 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
             </AnimatePresence>
           </Estica>
           <Estica>
-            <div className="grid *:mt-5"><Erro>{erro || erroDaConta || (passo === "dados" && busca.has("google") && "Não deu para entrar com o Google agora. Tente de novo ou peça o código.")}</Erro><p role="status" className="text-center text-base text-confirma empty:hidden">{aviso}</p></div>
+            <div className="grid *:mt-5"><Erro>{erro || erroDaConta || (passo === "dados" && busca.has("google") && "Não deu para entrar com o Google agora. Tente de novo ou use seu e-mail.")}</Erro><p role="status" className="text-center text-base text-confirma empty:hidden">{aviso}</p></div>
           </Estica>
           <Enviar ocupado={ocupado} className="mt-5 w-full">{botao}</Enviar>
           <Estica>
             <m.div key={passo + modo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="grid justify-items-center *:mt-3">
               {passo === "codigo" && (
                 <div className="flex flex-wrap justify-center gap-x-6">
-                  <button type="button" className="texto" disabled={ocupado} onClick={() => executar(async () => (setAviso(""), await manda(dados.email), setAviso("Mandamos outro código. Só o mais novo funciona.")))}>Mandar outro código</button>
+                  <button type="button" className="texto" disabled={ocupado} onClick={() => (senha ? executar(async () => (setAviso(""), await manda(dados.email), setAviso("Mandamos outro código. Só o mais novo funciona."))) : (vai("dados"), setErro("A página foi recarregada. Digite a senha de novo para receber outro código.")))}>Mandar outro código</button>
                   <button type="button" className="texto" disabled={ocupado} onClick={() => vai("dados")}>Trocar e-mail</button>
                 </div>
               )}
+              {passo === "dados" && (esqueceu ? <button type="button" className="texto" disabled={ocupado} onClick={() => vai("dados", "entrar")}>Voltar</button> : (
+                <>
+                  {!cria && <button type="button" className="texto" disabled={ocupado} onClick={() => vai("dados", "esqueci")}>Esqueci a senha</button>}
+                  <p className="flex flex-wrap items-center justify-center gap-x-2">{cria ? "Já tem conta?" : "Ainda não tem conta?"}<button type="button" className="texto text-acento" disabled={ocupado} onClick={() => vai("dados", cria ? "entrar" : "criar")}>{cria ? "Entre" : "Cadastre-se"}</button></p>
+                </>
+              ))}
               {passo === "pessoa" && <button type="button" className="texto" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), vai("dados"), await recarregar()))}>Usar outra conta</button>}
               {passo === "endereco" && <button type="button" className="texto" disabled={ocupado} onClick={() => vai(novo ? "pessoa" : "dados")}>Voltar</button>}
               {((passo === "dados" && cria) || passo === "pessoa") && (
                 <details className="text-base text-cinza">
                   <summary className="cursor-pointer py-2 text-center underline-offset-4 hover:underline">Como usamos seus dados</summary>
-                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. Do Google guardamos só seu nome e e-mail, e ele nunca nos passa a senha. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil. <Link to="/privacidade" target="_blank" className="font-semibold text-acento underline underline-offset-4">Leia mais</Link></p>
+                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. Do Google guardamos só seu nome e e-mail, e ele nunca nos passa a senha. A senha que você cria aqui é embaralhada antes de sair do seu aparelho: nem a pizzaria consegue ler. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil. <Link to="/privacidade" target="_blank" className="font-semibold text-acento underline underline-offset-4">Leia mais</Link></p>
                 </details>
               )}
             </m.div>
@@ -288,7 +319,7 @@ export function Perfil() {
     <section data-foto className="relative grid min-h-svh place-items-center overflow-hidden bg-noite px-4 pt-26 pb-28 md:pb-16">
       <div className="absolute inset-0"><FotoDaCapa /></div>
       <div aria-hidden className="absolute inset-0 bg-[#140b07]/55" />
-      <m.div {...CHEGA} className="relative grid w-full justify-items-center"><Entrar frase="Com o Google ou com um código no seu e-mail, sem senha para decorar." /></m.div>
+      <m.div {...CHEGA} className="relative grid w-full justify-items-center"><Entrar frase="Com o Google ou com seu e-mail e senha." /></m.div>
     </section>
   );
 }
@@ -296,7 +327,18 @@ export function Perfil() {
 function Conta({ eu }: { eu: Eu }) {
   const { recarregar } = useConta();
   const { ocupado, erro, executar } = useAcao();
-  const [edita, setEdita] = useState<"dados" | "novo" | number | null>(null);
+  const [edita, setEdita] = useState<"dados" | "senha" | "novo" | number | null>(null);
+  const [trocou, setTrocou] = useState(false);
+  const trocaSenha = (e: FormEvent<HTMLFormElement>) => {
+    const { atual, nova } = campos(e) as Record<string, string>;
+    executar(async () => {
+      const [a, n] = await Promise.all([atual && embaralha(eu.email, atual), embaralha(eu.email, nova)]);
+      await api("/senha", { atual: a, nova: n }, "PUT");
+      await recarregar();
+      setTrocou(true);
+      fecha();
+    });
+  };
   const [apaga, setApaga] = useState(false);
   const [pedidos, setPedidos] = useState<Pedido[]>();
   const [erroPedidos, setErroPedidos] = useState("");
@@ -346,8 +388,16 @@ function Conta({ eu }: { eu: Eu }) {
                 <CamposDaPessoa eu={eu} />
                 <div className="flex gap-3"><Enviar ocupado={ocupado} className="min-h-12!">Salvar</Enviar><button type="button" className="vazado" onClick={fecha}>Voltar</button></div>
               </form>
+            ) : edita === "senha" ? (
+              <form className="cartao mt-3.5 grid gap-4" onSubmit={trocaSenha}>
+                <input type="email" name="email" autoComplete="username" value={eu.email} readOnly hidden />
+                {eu.senha && <CampoDaSenha nome="Senha atual" name="atual" autoFocus />}
+                <CampoDaSenha nome="Senha nova" name="nova" nova autoFocus={!eu.senha} />
+                <p className="text-base text-cinza">Os outros aparelhos com a sua conta aberta vão precisar entrar de novo.</p>
+                <div className="flex gap-3"><Enviar ocupado={ocupado} className="min-h-12!">Salvar</Enviar><button type="button" className="vazado" onClick={fecha}>Voltar</button></div>
+              </form>
             ) : (
-              <div className="cartao mt-3.5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><button type="button" className="texto mt-1" onClick={() => setEdita("dados")}>Editar</button></div>
+              <div className="cartao mt-3.5"><p className="font-semibold">{eu.nome}</p><p className="tabular-nums">{telefone(eu.telefone)}</p><p className="wrap-anywhere text-cinza">{eu.email}</p><div className="mt-1 flex flex-wrap gap-x-5"><button type="button" className="texto" onClick={() => setEdita("dados")}>Editar</button><button type="button" className="texto" onClick={() => (setTrocou(false), setEdita("senha"))}>{eu.senha ? "Trocar a senha" : "Criar uma senha"}</button></div><p role="status" className="text-base text-confirma empty:hidden">{trocou && "Senha salva."}</p></div>
             )}
             </Estica>
             <div className="mt-3 grid gap-3"><Erro>{erro}</Erro><button type="button" className="vazado" disabled={ocupado} onClick={() => executar(async () => (await api("/sair", {}), await recarregar()))}>Sair da conta</button><button type="button" className="texto justify-self-center" onClick={() => setApaga(true)}>Apagar minha conta</button></div>

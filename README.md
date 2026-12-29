@@ -49,7 +49,7 @@ Site da Pizzaria Felicità, de Santa Bárbara d'Oeste (SP), para delivery e reti
 | **Pizzaria** | Aceitar o pedido com o tempo de preparo e de entrega, avisar que saiu e, se quiser, avisar também pelo WhatsApp. Criar seções e itens, mudar a ordem, preços e fotos, e marcar o que esgotou, em `/painel` |
 
 - O endereço se preenche sozinho pelo CEP.
-- A entrada é com o Google ou por um código enviado ao e-mail, sem senha nova.
+- A entrada é com o Google ou com e-mail e senha. Um código enviado ao e-mail confirma o endereço ao criar a conta e ao trocar a senha esquecida.
 - Quem liga as notificações recebe um aviso a cada etapa. A pizzaria recebe quando chega pedido novo e quando o cliente confirma. No iPhone, só com o aplicativo instalado.
 - Fora do horário o cliente monta o pedido, e o envio abre junto com a pizzaria.
 - Sem internet, o cardápio que já foi aberto continua aparecendo.
@@ -64,7 +64,7 @@ npm run db
 npm run dev
 ```
 
-Abre em http://localhost:5176. No computador o código de entrada aparece na própria tela, sem e-mail, e dá para pedir com a pizzaria fechada. O botão do Google entra como `pizzaria@exemplo.com`, que abre o painel (na primeira vez, complete o cadastro); para usar o Google de verdade, ponha `GOOGLE_ID` e `GOOGLE_SEGREDO` em um arquivo `.dev.vars`.
+Abre em http://localhost:5176. No computador o código que iria por e-mail aparece na própria tela, e dá para pedir com a pizzaria fechada. O botão do Google entra como `pizzaria@exemplo.com`, que abre o painel (na primeira vez, complete o cadastro); para usar o Google de verdade, ponha `GOOGLE_ID` e `GOOGLE_SEGREDO` em um arquivo `.dev.vars`.
 
 | Comando | O que faz |
 | --- | --- |
@@ -105,7 +105,7 @@ Uma vez só, para outra conta da Cloudflare:
 2. Crie o projeto com `npx wrangler pages project create pizzaria-felicita --production-branch main`.
 3. No [Google Cloud](https://console.cloud.google.com/auth/clients), crie um cliente do tipo "Aplicativo da Web". Em "URIs de redirecionamento autorizados", ponha `https://SEU-SITE/api/google/volta` e, para testar no computador, `http://localhost:5176/api/google/volta`. Em "Branding", ponha a página inicial e `https://SEU-SITE/privacidade`. Em "Público-alvo", publique o aplicativo.
 4. Cadastre os segredos do projeto:
-   - `npx wrangler pages secret put RESEND_SEGREDO`: a chave do [Resend](https://resend.com), que envia o código de entrada.
+   - `npx wrangler pages secret put RESEND_SEGREDO`: a chave do [Resend](https://resend.com), que envia o código por e-mail.
    - `npx wrangler pages secret put GOOGLE_ID`: o ID do cliente criado no Google.
    - `npx wrangler pages secret put GOOGLE_SEGREDO`: a chave secreta dele, que o Google só mostra uma vez.
    - `npx wrangler pages secret put EQUIPE`: os e-mails de quem abre o painel, separados por vírgula.
@@ -125,8 +125,9 @@ Antes de divulgar para os clientes:
 - O site guarda nome, telefone, e-mail, endereços e pedidos, só para atender o cliente. Quem quiser sair apaga tudo no perfil. A página `/privacidade` explica isso ao cliente e precisa mudar junto com o que o servidor guarda.
 - Do Google o site guarda só nome e e-mail, e só aceita e-mail que o Google confirmou. A mesma pessoa cai na mesma conta pelos dois caminhos.
 - O código vale 10 minutos, serve uma vez e aceita 5 tentativas. Há limite de códigos por e-mail, por conexão e por dia.
+- A senha é embaralhada no aparelho (600 mil voltas de PBKDF2) e de novo no servidor, com um sal por conta. O limite é de 10 erros por hora em cada conexão, 50 por conta. Trocar a senha fecha os outros aparelhos.
 - O preço do pedido é sempre o do banco, nunca o que o navegador mandou.
-- O banco guarda só o resumo criptográfico dos códigos e dos acessos, e nenhum segredo fica neste repositório.
+- O banco guarda só o resumo criptográfico das senhas, dos códigos e dos acessos, e nenhum segredo fica neste repositório.
 - As notificações vão cifradas de ponta a ponta para o aparelho, e sair da conta desliga as dele.
 - Serviços de fora: o serviço de notificações do navegador de cada um, Google (entrada), Resend (código por e-mail), ViaCEP e BrasilAPI (endereço pelo CEP), Google Maps (mapa) e Unsplash (fotos de exemplo).
 

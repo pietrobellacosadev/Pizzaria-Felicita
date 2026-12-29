@@ -32,7 +32,7 @@ export function Painel() {
             {aba === "pedidos" ? <PainelPedidos /> : <Editor />}
           </>
         ) : eu ? <p>Esta parte é só da pizzaria. Você entrou como <strong className="wrap-anywhere">{eu.email}</strong>.</p>
-          : eu === null ? <Entrar titulo="h2" frase="Use o Google ou o e-mail da pizzaria." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
+          : eu === null ? <Entrar titulo="h2" frase="Use o Google ou o e-mail e a senha da pizzaria." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
       </div>
     </>
   );

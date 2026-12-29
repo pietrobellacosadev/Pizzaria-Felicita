@@ -76,26 +76,60 @@ app.onError((e, c) => {
 });
 
 // ---------- Acesso ----------
+function emailDe(d: Record<string, unknown>) {
+  const email = texto(d.email, "o e-mail", 200, true).toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : falha(400, "Confira o e-mail.");
+}
+const conexao = (c: Context) => (c.req.header("cf-connecting-ip") ?? "local").split("::")[0].split(":").slice(0, 4).join(":"); // IPv6 conta por rede: uma conexão só tem endereços sem fim
+
+/** O navegador manda a senha já embaralhada (compartilhado/senha.ts): o tamanho dela é conferido lá. */
+async function guardaSenha(v: unknown) {
+  if (typeof v !== "string" || !/^[\w-]{43}$/.test(v)) falha(400, "Crie uma senha com pelo menos 8 caracteres.");
+  const sal = crypto.randomUUID();
+  return `${sal}:${await hash(sal + v)}`;
+}
+/** Confere a senha e devolve a conta. A resposta é a mesma para conta que não existe, que não tem senha ou com a senha errada: não conta a ninguém quem é cliente. */
+async function contaDaSenha(c: Context<App>, email: string, senha: unknown) {
+  const db = c.env.DB, ip = conexao(c), agora = Date.now();
+  await db.prepare("DELETE FROM tentativas WHERE em < ?").bind(agora - 24 * HORA).run();
+  // Conta e grava juntos, como nos códigos. O limite por pessoa e conexão é o menor: assim quem erra de longe demora a trancar a dona da conta.
+  const pode = await db.prepare(
+    `INSERT INTO tentativas SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM tentativas WHERE email = ?1 AND ip = ?2 AND em > ?4) < 10
+     AND (SELECT count(*) FROM tentativas WHERE email = ?1 AND em > ?4) < 50 AND (SELECT count(*) FROM tentativas WHERE ip = ?2 AND em > ?4) < 60`,
+  ).bind(email, ip, agora, agora - HORA).run();
+  if (!pode.meta.changes) falha(429, "Muitas tentativas. Espere uma hora, entre com o Google ou toque em Esqueci a senha.");
+  const conta = await db.prepare("SELECT id, senha FROM clientes WHERE email = ?").bind(email).first<{ id: number; senha: string | null }>();
+  const [sal, resumo] = (conta?.senha ?? "").split(":");
+  if ((await hash(sal + String(senha))) !== resumo) return null;
+  await db.prepare("DELETE FROM tentativas WHERE email = ? AND ip = ?").bind(email, ip).run(); // só os erros contam
+  return conta!.id;
+}
+
+app.post("/api/entrar/senha", async (c) => {
+  const d = await corpo(c), cliente = await contaDaSenha(c, emailDe(d), d.senha);
+  if (!cliente) falha(400, "E-mail ou senha não conferem. Se você ainda não criou uma senha, toque em Esqueci a senha.");
+  await abreSessao(c, cliente);
+  return c.json({ ok: true });
+});
+
+/** Manda o código que confirma o e-mail. A senha escolhida vai junto e só passa a valer quando ele voltar certo. */
 app.post("/api/codigo", async (c) => {
-  const db = c.env.DB;
-  const email = texto((await corpo(c)).email, "o e-mail", 200, true).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) falha(400, "Confira o e-mail.");
-  const ip = (c.req.header("cf-connecting-ip") ?? "local").split("::")[0].split(":").slice(0, 4).join(":"); // IPv6 conta por rede: uma conexão só tem endereços sem fim
+  const db = c.env.DB, d = await corpo(c), email = emailDe(d), senha = await guardaSenha(d.senha), ip = conexao(c);
   const pedido = crypto.randomUUID();
   const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   await db.prepare("DELETE FROM codigos WHERE criado_em < ?").bind(Date.now() - 86_400_000).run();
   // Contar e gravar no mesmo comando impede que pedidos simultâneos furem o limite.
   // shortcut: 90 códigos por dia no total, porque o plano grátis do Resend manda 100; subir junto com o plano.
   const novo = await db.prepare(
-    `INSERT INTO codigos (pedido, email, ip, hash, criado_em) SELECT ?1, ?2, ?3, ?4, ?5
+    `INSERT INTO codigos (pedido, email, ip, hash, criado_em, senha) SELECT ?1, ?2, ?3, ?4, ?5, ?7
      WHERE ?6 OR ((SELECT count(*) FROM codigos WHERE ip = ?3) < 20 AND (SELECT count(*) FROM codigos WHERE email = ?2 AND criado_em > ?5 - 3600000) < 6 AND (SELECT count(*) FROM codigos) < 90)`,
-  ).bind(pedido, email, ip, await hash(pedido + codigo), Date.now(), import.meta.env?.DEV ? 1 : 0).run();
+  ).bind(pedido, email, ip, await hash(pedido + codigo), Date.now(), import.meta.env?.DEV ? 1 : 0, senha).run();
   if (!novo.meta.changes) falha(429, "Muitos códigos pedidos. Tente de novo mais tarde ou peça pelo WhatsApp.");
   if (import.meta.env?.DEV) return c.json({ pedido, codigo }); // só no computador de desenvolvimento: sai do código publicado
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${c.env.RESEND_SEGREDO}`, "content-type": "application/json", "user-agent": "felicita/1.0" }, // sem user-agent o Resend recusa
-    body: JSON.stringify({ from: c.env.REMETENTE, to: [email], subject: `${codigo} é o seu código de acesso`, html: emailDoCodigo(new URL(c.req.url).origin, codigo), text: textoDoCodigo(codigo) }),
+    body: JSON.stringify({ from: c.env.REMETENTE, to: [email], subject: `${codigo} é o seu código da Pizzaria Felicità`, html: emailDoCodigo(new URL(c.req.url).origin, codigo), text: textoDoCodigo(codigo) }),
     signal: AbortSignal.timeout(10_000),
   }).catch((e) => new Response(String(e), { status: 503 }));
   if (!r.ok) {
@@ -109,11 +143,11 @@ app.post("/api/codigo", async (c) => {
 /** Cada chamada gasta uma das 5 tentativas do código. */
 app.post("/api/entrar", async (c) => {
   const d = await corpo(c), db = c.env.DB, pedido = String(d.pedido ?? "");
-  const linha = await db.prepare("UPDATE codigos SET tentativas = tentativas + 1 WHERE pedido = ? AND tentativas < 5 AND criado_em > ? RETURNING email, hash")
-    .bind(pedido, Date.now() - 600_000).first<{ email: string; hash: string }>();
+  const linha = await db.prepare("UPDATE codigos SET tentativas = tentativas + 1 WHERE pedido = ? AND tentativas < 5 AND criado_em > ? RETURNING email, hash, senha")
+    .bind(pedido, Date.now() - 600_000).first<{ email: string; hash: string; senha: string | null }>();
   if (!linha || linha.hash !== (await hash(pedido + String(d.codigo ?? "")))) falha(400, "Código incorreto ou vencido.");
   await db.prepare("UPDATE codigos SET tentativas = 5 WHERE pedido = ?").bind(pedido).run();
-  return c.json({ cadastro: !(await entra(c, linha.email)) });
+  return c.json({ cadastro: !(await entra(c, linha.email, "", linha.senha)) });
 });
 
 const CONTAS = "https://accounts.google.com/o/oauth2/v2/auth", CHAVES = "https://oauth2.googleapis.com/token";
@@ -164,15 +198,22 @@ app.get("/api/google/volta", async (c) => {
 });
 
 /** Com o e-mail confirmado, pelo código ou pelo Google: quem já tem conta entra. Quem não tem fica com o cadastro aberto por uma hora, neste navegador. */
-async function entra(c: Context<App>, endereco: string, nome = "") {
+async function entra(c: Context<App>, endereco: string, nome = "", senha: string | null = null) {
   // shortcut: a conta é de quem tem o e-mail; guardar o `sub` do Google se um dia e-mail de empresa trocar de dono for problema.
   const db = c.env.DB, email = endereco.toLowerCase(), cliente = await db.prepare("SELECT id FROM clientes WHERE email = ?").bind(email).first<number>("id");
-  if (cliente) await abreSessao(c, cliente);
-  else {
+  if (cliente) {
+    // Senha nova fecha os outros aparelhos: quem a troca pode estar justamente tirando alguém da conta.
+    if (senha) await db.batch([
+      db.prepare("UPDATE clientes SET senha = ? WHERE id = ?").bind(senha, cliente),
+      db.prepare("DELETE FROM sessoes WHERE cliente_id = ?").bind(cliente),
+      db.prepare("DELETE FROM tentativas WHERE email = ?").bind(email),
+    ]);
+    await abreSessao(c, cliente);
+  } else {
     const token = sorteia();
     await db.batch([
       db.prepare("DELETE FROM cadastros WHERE criado_em < ?").bind(Date.now() - HORA),
-      db.prepare("INSERT INTO cadastros VALUES (?, ?, ?, ?)").bind(await hash(token), email, nome.slice(0, 80), Date.now()),
+      db.prepare("INSERT INTO cadastros (token, email, nome, criado_em, senha) VALUES (?, ?, ?, ?, ?)").bind(await hash(token), email, nome.slice(0, 80), Date.now(), senha),
     ]);
     deleteCookie(c, "sessao", { path: "/" }); // senão a conta que estava aberta esconderia o cadastro
     setCookie(c, "cadastro", token, biscoito(HORA / 1000));
@@ -194,10 +235,11 @@ async function abreSessao(c: Context<App>, cliente: number) {
 app.post("/api/cadastro", async (c) => {
   const d = await corpo(c), db = c.env.DB;
   const quem = pessoa(d), onde = lugar(d);
-  const email = await db.prepare("DELETE FROM cadastros WHERE token = ? AND criado_em > ? RETURNING email").bind(await hash(getCookie(c, "cadastro") ?? ""), Date.now() - HORA).first<string>("email");
-  if (!email) falha(409, "O tempo do cadastro acabou. Entre de novo para continuar.");
+  const aberto = await db.prepare("DELETE FROM cadastros WHERE token = ? AND criado_em > ? RETURNING email, senha").bind(await hash(getCookie(c, "cadastro") ?? ""), Date.now() - HORA).first<{ email: string; senha: string | null }>();
+  if (!aberto) falha(409, "O tempo do cadastro acabou. Entre de novo para continuar.");
+  const { email, senha } = aberto;
   await db.batch([
-    db.prepare("INSERT INTO clientes (email, nome, telefone, criado_em) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, telefone = excluded.telefone").bind(email, ...quem, Date.now()),
+    db.prepare("INSERT INTO clientes (email, nome, telefone, criado_em, senha) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, telefone = excluded.telefone, senha = coalesce(excluded.senha, senha)").bind(email, ...quem, Date.now(), senha),
     db.prepare(`INSERT INTO enderecos (cliente_id, ${LUGAR}, usado_em) SELECT id, ?, ?, ?, ?, ?, ?, ? FROM clientes WHERE email = ?`).bind(...onde, Date.now(), email),
   ]);
   await abreSessao(c, (await db.prepare("SELECT id FROM clientes WHERE email = ?").bind(email).first<number>("id"))!);
@@ -319,15 +361,26 @@ app.get("/api/eu", async (c) => {
     return c.json(novo && { novo });
   }
   const [quem, enderecos, andamento] = await c.env.DB.batch<Record<string, unknown>>([
-    c.env.DB.prepare("SELECT nome, telefone, email FROM clientes WHERE id = ?").bind(id),
+    c.env.DB.prepare("SELECT nome, telefone, email, senha IS NOT NULL AS senha FROM clientes WHERE id = ?").bind(id),
     c.env.DB.prepare(`SELECT id, ${LUGAR} FROM enderecos WHERE cliente_id = ? ORDER BY usado_em DESC`).bind(id),
     c.env.DB.prepare("SELECT numero FROM pedidos WHERE cliente_id = ? AND entregue_em IS NULL AND cancelado_em IS NULL AND criado_em > ? ORDER BY numero DESC LIMIT 1").bind(id, Date.now() - 12 * HORA),
   ]);
-  return c.json({ ...quem.results[0], equipe: daEquipe(c, quem.results[0].email as string), enderecos: enderecos.results, andamento: andamento.results[0]?.numero ?? null });
+  return c.json({ ...quem.results[0], senha: !!quem.results[0].senha, equipe: daEquipe(c, quem.results[0].email as string), enderecos: enderecos.results, andamento: andamento.results[0]?.numero ?? null });
 });
 app.put("/api/eu", async (c) => {
   const id = dono(c);
   await c.env.DB.prepare("UPDATE clientes SET nome = ?, telefone = ? WHERE id = ?").bind(...pessoa(await corpo(c)), id).run();
+  return c.json({ ok: true });
+});
+/** Cria ou troca a senha com a conta aberta. Quem já tem uma precisa dizer qual é: um celular esquecido aberto não basta para tomar a conta. */
+app.put("/api/senha", async (c) => {
+  const id = dono(c), d = await corpo(c), db = c.env.DB, nova = await guardaSenha(d.nova);
+  const conta = (await db.prepare("SELECT email, senha FROM clientes WHERE id = ?").bind(id).first<{ email: string; senha: string | null }>())!;
+  if (conta.senha && !(await contaDaSenha(c, conta.email, d.atual))) falha(400, "A senha atual não confere.");
+  await db.batch([
+    db.prepare("UPDATE clientes SET senha = ? WHERE id = ?").bind(nova, id),
+    db.prepare("DELETE FROM sessoes WHERE cliente_id = ? AND token <> ?").bind(id, c.get("sessao")),
+  ]);
   return c.json({ ok: true });
 });
 /** Leva junto pedidos e endereços: quem pede para sair tem direito a não deixar nada. */

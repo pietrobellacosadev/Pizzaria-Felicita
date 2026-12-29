@@ -7,7 +7,8 @@ const PARTES: [string, string[]][] = [
   ["O que guardamos", [
     "Nome, telefone, e-mail, endereços de entrega e os pedidos que você faz pelo site.",
     "Se você entra com o Google, recebemos dele só seu nome e seu e-mail. A senha nunca passa por nós.",
-    "Se você pede um código por e-mail, guardamos também o endereço de internet da sua conexão, para barrar abusos.",
+    "Se você cria uma senha, ela é embaralhada antes de sair do seu aparelho, e ninguém da pizzaria consegue ler.",
+    "Quando você pede um código por e-mail ou erra a senha, guardamos também o endereço de internet da sua conexão, para barrar abusos.",
     "O horário de cada etapa do pedido, e se você disse que recebeu e que avaliou.",
     "Se você liga as notificações, um endereço que o navegador cria para este aparelho. Ele não diz quem você é nem onde está.",
     "O site não recebe pagamento e não guarda dados de cartão.",
@@ -27,7 +28,7 @@ const PARTES: [string, string[]][] = [
   ]],
   ["Por quanto tempo", [
     "Conta, endereços e pedidos ficam até você apagar.",
-    "Os registros dos códigos são apagados depois de um dia. Um cadastro que não foi terminado vale por uma hora e depois é apagado.",
+    "Os registros dos códigos e das tentativas de entrar são apagados depois de um dia. Um cadastro que não foi terminado vale por uma hora e depois é apagado.",
     "O endereço das notificações é apagado quando você sai da conta.",
     "Sua entrada fica aberta por 90 dias neste aparelho, com um cookie que serve só para isso. O carrinho e a escolha do tema ficam guardados no próprio aparelho.",
   ]],

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Endereco = { id: number; cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string };
-export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; enderecos: Endereco[]; andamento: number | null };
+export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; senha: boolean; enderecos: Endereco[]; andamento: number | null };
 
 /** O e-mail já foi confirmado, mas o cadastro ainda não terminou. O nome vem do Google. */
 export type Novo = { nome: string; email: string };
