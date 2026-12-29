@@ -270,7 +270,7 @@ export function Entrar({ titulo: Titulo = "h1", frase }: { titulo?: "h1" | "h2";
               {((passo === "dados" && cria) || passo === "pessoa") && (
                 <details className="text-base text-cinza">
                   <summary className="cursor-pointer py-2 text-center underline-offset-4 hover:underline">Como usamos seus dados</summary>
-                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. Do Google guardamos só seu nome e e-mail, e ele nunca nos passa a senha. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil.</p>
+                  <p>Guardamos nome, telefone, e-mail, endereços e pedidos só para atender você. Do Google guardamos só seu nome e e-mail, e ele nunca nos passa a senha. O código é enviado pelo Resend, e o CEP é consultado no ViaCEP ou na BrasilAPI. Dá para apagar tudo no seu perfil. <Link to="/privacidade" target="_blank" className="font-semibold text-acento underline underline-offset-4">Leia mais</Link></p>
                 </details>
               )}
             </m.div>

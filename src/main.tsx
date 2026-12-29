@@ -8,6 +8,7 @@ import { Inicio } from "./Inicio.tsx";
 import { Painel } from "./Painel.tsx";
 import { Pedido } from "./Pedido.tsx";
 import { Perfil } from "./Perfil.tsx";
+import { Privacidade } from "./Privacidade.tsx";
 import { Site } from "./Site.tsx";
 
 // Voltou do Google ou do WhatsApp para a página que o navegador tinha guardado: a conta e o carrinho dela podem ser antigos.
@@ -25,6 +26,7 @@ createRoot(document.getElementById("app")!).render(
               <Route path="pedido" element={<Pedido />} />
               <Route path="perfil" element={<Perfil />} />
               <Route path="painel" element={<Painel />} />
+              <Route path="privacidade" element={<Privacidade />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

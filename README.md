@@ -95,7 +95,7 @@ Uma vez só, para outra conta da Cloudflare:
 
 1. Crie o banco com `npx wrangler d1 create pizzaria-felicita` e ponha o id em `wrangler.jsonc`.
 2. Crie o projeto com `npx wrangler pages project create pizzaria-felicita --production-branch main`.
-3. No [Google Cloud](https://console.cloud.google.com/auth/clients), crie um cliente do tipo "Aplicativo da Web". Em "URIs de redirecionamento autorizados", ponha `https://SEU-SITE/api/google/volta` e, para testar no computador, `http://localhost:5176/api/google/volta`. Em "Público-alvo", publique o aplicativo.
+3. No [Google Cloud](https://console.cloud.google.com/auth/clients), crie um cliente do tipo "Aplicativo da Web". Em "URIs de redirecionamento autorizados", ponha `https://SEU-SITE/api/google/volta` e, para testar no computador, `http://localhost:5176/api/google/volta`. Em "Branding", ponha a página inicial e `https://SEU-SITE/privacidade`. Em "Público-alvo", publique o aplicativo.
 4. Cadastre os segredos do projeto:
    - `npx wrangler pages secret put RESEND_SEGREDO`: a chave do [Resend](https://resend.com), que envia o código de entrada.
    - `npx wrangler pages secret put GOOGLE_ID`: o ID do cliente criado no Google.
@@ -112,7 +112,7 @@ Antes de divulgar para os clientes:
 
 ## Segurança e privacidade
 
-- O site guarda nome, telefone, e-mail, endereços e pedidos, só para atender o cliente. Quem quiser sair apaga tudo no perfil.
+- O site guarda nome, telefone, e-mail, endereços e pedidos, só para atender o cliente. Quem quiser sair apaga tudo no perfil. A página `/privacidade` explica isso ao cliente e precisa mudar junto com o que o servidor guarda.
 - Do Google o site guarda só nome e e-mail, e só aceita e-mail que o Google confirmou. A mesma pessoa cai na mesma conta pelos dois caminhos.
 - O código vale 10 minutos, serve uma vez e aceita 5 tentativas. Há limite de códigos por e-mail, por conexão e por dia.
 - O preço do pedido é sempre o do banco, nunca o que o navegador mandou.

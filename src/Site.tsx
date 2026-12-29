@@ -13,7 +13,7 @@ import { trocaTema, useEscuro } from "./tema.ts";
 import { CHEGA, Icone, linkZap, WhatsApp } from "./ui.tsx";
 
 const Aba = ({ href, ...resto }: ComponentProps<"a">) => <Link to={href!} {...resto} />;
-const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil", "/painel": "Painel" };
+const TITULOS: Record<string, string> = { "/cardapio": "Cardápio", "/pedido": "Seu pedido", "/perfil": "Perfil", "/painel": "Painel", "/privacidade": "Privacidade" };
 const LINKS = [["/", "Início"], ["/cardapio", "Cardápio"], ["/#onde", "Delivery e retirada"]];
 
 /** `eu`: indefinido enquanto carrega, nulo sem conta aberta. `novo`: cadastro por terminar. */
@@ -124,7 +124,7 @@ const Rodape = () => (
       <img src="/marca/logo-foto.svg" alt="" loading="lazy" width={150} height={66} className="max-lg:col-span-2" />
       <div><p className="font-semibold text-acento">Endereço</p><p className="text-cinza">{[RUA, BAIRRO, CIDADE].map((parte) => <span key={parte} className="block">{parte}</span>)}</p></div>
       <div><p className="font-semibold text-acento">Horário</p><p className="text-cinza">{HORARIO.dias}<br />{HORARIO.horas}</p></div>
-      <div className="max-lg:col-span-2"><p className="font-semibold text-acento max-lg:hidden">Pedidos e dúvidas</p><a href={linkZap} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-2 font-semibold whitespace-nowrap tabular-nums max-lg:rounded-full max-lg:border max-lg:border-ouro max-lg:px-5 lg:min-h-8 lg:underline-offset-4 lg:hover:underline"><WhatsApp />{telefone(WHATSAPP)}</a></div>
+      <div className="max-lg:col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-5"><p className="font-semibold text-acento max-lg:hidden">Pedidos e dúvidas</p><a href={linkZap} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-2 font-semibold whitespace-nowrap tabular-nums max-lg:rounded-full max-lg:border max-lg:border-ouro max-lg:px-5 lg:min-h-8 lg:underline-offset-4 lg:hover:underline"><WhatsApp />{telefone(WHATSAPP)}</a><Link to="/privacidade" className="flex min-h-12 items-center text-cinza underline-offset-4 hover:underline lg:min-h-8">Privacidade</Link></div>
     </div>
   </footer>
 );
