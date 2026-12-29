@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
-import { jaInstalado } from "./aplicativo.ts";
+import { ios, jaInstalado } from "./aplicativo.ts";
 
 /** As notificações neste aparelho. "instalar": o iPhone só aceita com o site na tela de início. */
 type Avisos = "ligados" | "desligados" | "negados" | "instalar" | "nao";
 const temComo = import.meta.env.PROD && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; // sem o sw.js, que só roda no site publicado, não há quem receba
-const agora = (): Avisos => (!temComo ? (/iPhone|iPad/.test(navigator.userAgent) && !jaInstalado ? "instalar" : "nao") : Notification.permission === "denied" ? "negados" : "desligados");
+const agora = (): Avisos => (!temComo ? (ios && !jaInstalado ? "instalar" : "nao") : Notification.permission === "denied" ? "negados" : "desligados");
 
 async function inscreve() {
   const { pushManager } = await navigator.serviceWorker.ready, { chave } = await api<{ chave: string }>("/avisos");

@@ -364,7 +364,7 @@ function Conta({ eu }: { eu: Eu }) {
   );
 }
 
-const quando = (ms: number) => new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+export const quando = (ms: number) => new Date(ms).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const Comanda = ({ p }: { p: Pedido }) => (
   <article aria-label={`Pedido ${p.numero}`} className="cartao">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linha pb-3"><h3>Pedido nº {p.numero}</h3><p className="text-base text-cinza">{quando(p.criado_em)}</p></div>

@@ -37,7 +37,7 @@ export function recado(p: Pedido): { titulo: string; texto: string } {
     case "preparo": return { titulo: "Pedido aceito", texto: `Já está em preparo. ${entrega ? "Chega" : "Fica pronto"} por volta das ${hora(previsao(p))}.` };
     case "saiu": return entrega ? { titulo: "Saiu para entrega", texto: `Chega por volta das ${hora(previsao(p))}.` } : { titulo: "Pronto para retirar", texto: `Esperamos você na ${RUA}.` };
     case "entregue": return { titulo: "Buon appetito!", texto: "Obrigado por pedir na Felicità." };
-    case "cancelado": return { titulo: "Pedido cancelado", texto: "A pizzaria não pôde seguir com este pedido. Chame no WhatsApp para saber mais." };
+    case "cancelado": return { titulo: "Pedido cancelado", texto: "A pizzaria não pôde seguir com este pedido. Se quiser saber mais, fale com a gente pelo WhatsApp." };
   }
 }
 /** "Pedido nº 12: saiu para entrega". */

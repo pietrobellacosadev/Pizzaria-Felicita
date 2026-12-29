@@ -1,5 +1,5 @@
 import { Dialog, Menu, SegmentedControl, Sheet, Switch } from "glisse";
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { reais } from "../compartilhado/pedido.ts";
 import { api, centavos, useAcao } from "./api.ts";
@@ -15,6 +15,13 @@ type Apagar = { rota: string; nome: string; aviso: string };
 export function Painel() {
   const { eu, erroDaConta, recarregar } = useConta();
   const [aba, setAba] = useState("pedidos");
+  // Tocou na notificação com o painel já aberto. Com uma ficha aberta fica onde está: trocar de aba jogaria fora o que foi digitado.
+  useEffect(() => {
+    const ouve = (e: MessageEvent) => e.data === "abrir" && !document.querySelector("dialog[open]") && setAba("pedidos");
+    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    sw?.addEventListener("message", ouve);
+    return () => sw?.removeEventListener("message", ouve);
+  }, []);
   return (
     <>
       <Topo titulo="Painel" />

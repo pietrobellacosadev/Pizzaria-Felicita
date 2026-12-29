@@ -28,7 +28,7 @@ self.addEventListener("notificationclick", (e) => {
   const rota = e.notification.data;
   e.waitUntil((async () => {
     const telas = await self.clients.matchAll({ type: "window" }), nela = telas.find((t) => new URL(t.url).pathname === rota);
-    if (nela) return nela.focus();
+    if (nela) return nela.postMessage("abrir"), nela.focus();
     if (!telas.length) return self.clients.openWindow(rota);
     const tela = await telas[0].focus();
     return tela.navigate(rota);

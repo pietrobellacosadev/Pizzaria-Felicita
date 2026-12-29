@@ -13,5 +13,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) addEventListener("load
 export const useConvite = () => useSyncExternalStore((f) => (ouvintes.add(f), () => void ouvintes.delete(f)), () => convite);
 export const instalar = () => convite?.prompt().finally(() => guarda(null)); // cada convite vale uma vez
 export const jaInstalado = matchMedia("(display-mode: standalone)").matches;
+/** O iPad se apresenta como um Mac, mas com tela de toque. */
+export const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /** Sem convite do navegador (o iPhone nunca dá), a pessoa instala pelo menu dele. */
-export const comoInstalar = /iPhone|iPad/.test(navigator.userAgent) ? "Toque em Compartilhar e depois em Adicionar à Tela de Início." : "Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.";
+export const comoInstalar = ios ? "Toque em Compartilhar e depois em Adicionar à Tela de Início." : "Abra o menu do navegador e escolha Instalar aplicativo ou Adicionar à tela inicial.";

@@ -47,7 +47,7 @@ export const Privacidade = () => (
         ))}
         <section>
           <h2 className="text-3xl!">Seus direitos</h2>
-          <p className="mt-4">Você vê e corrige seus dados no <Link to="/perfil" className="font-semibold text-acento underline underline-offset-4">seu perfil</Link>. Lá também dá para apagar a conta, com endereços e pedidos. As mensagens já enviadas no WhatsApp continuam na conversa.</p>
+          <p className="mt-4">Você vê e corrige seus dados no <Link to="/perfil" className="font-semibold text-acento underline underline-offset-4">seu perfil</Link>. Lá também dá para apagar a conta, com endereços e pedidos. Se houver um pedido em preparo, espere ele chegar. As mensagens já enviadas no WhatsApp continuam na conversa.</p>
           <p className="mt-3">Para tirar dúvidas ou fazer um pedido sobre seus dados, fale com a gente no <a href={linkZap} target="_blank" rel="noreferrer" className="font-semibold text-acento underline underline-offset-4">WhatsApp</a> ou na {ENDERECO}.</p>
         </section>
         <p className="text-base text-cinza">Atualizado em 29 de dezembro de 2026.</p>

@@ -369,9 +369,34 @@ test("o pedido anda por etapas, e cada lado é avisado do que o outro fez", asyn
   await ana("PUT", "/pedidos/1/recebi");
   assert.equal(empurrados.length, 0);
   assert.equal((await ana("GET", "/eu")).d.andamento, null);
+  assert.equal(etapa((await passo(dona, { etapa: "entregue", volta: true })).d), "saiu"); // marcado por engano
+  await ana("PUT", "/pedidos/1/recebi");
+  empurrados.length = 0;
   await ana("PUT", "/pedidos/1/avaliei");
   assert.equal(da.chega()[0].titulo, "Pedido nº 1: avaliado");
   assert.equal((await passo(dona, { etapa: "cancelado" })).status, 409);
+  assert.equal((await passo(dona, { etapa: "entregue", volta: true })).status, 409); // já avaliou: não volta mais
+
+  await ana("POST", "/pedidos", compra());
+  await dona("PUT", "/painel/pedidos/2", { etapa: "cancelado" });
+  empurrados.length = 0;
+  await dona("PUT", "/painel/pedidos/2", { etapa: "cancelado", volta: true });
+  assert.equal(dela.chega()[0].titulo, "Pedido nº 2: enviado"); // desfazer um cancelamento avisa
+  await dona("PUT", "/painel/pedidos/2", { etapa: "preparo", preparo: 40, entrega: 20 });
+  assert.equal((await ana("DELETE", "/eu")).status, 409); // já está no forno
+  mock.timers.setTime(SABADO + 13 * 3_600_000);
+  assert.equal((await ana("DELETE", "/eu")).status, 200);
+});
+
+test("o painel não relê o histórico, e o pedido esquecido continua nele", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com");
+  await ana("POST", "/pedidos", compra());
+  loja.db.exec("WITH n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < 230) INSERT INTO pedidos (numero, cliente_id, criado_em, nome, telefone, tipo, endereco, pagamento, itens, total, entregue_em) SELECT i, cliente_id, criado_em, nome, telefone, tipo, endereco, pagamento, itens, total, criado_em FROM pedidos, n WHERE numero = 1");
+  const lista = (await dona("GET", "/painel/pedidos")).d as Pedido[];
+  assert.deepEqual([lista.length, lista[0].numero], [200, 1]);
+  const consulta = readFileSync("worker/index.ts", "utf8").match(/numero IN \(SELECT \+numero.+?LIMIT 200/)![0];
+  const plano = loja.db.prepare(`EXPLAIN QUERY PLAN SELECT * FROM pedidos WHERE ${consulta}`).all(0).map((x) => x.detail);
+  assert.ok(!plano.some((p) => /^SCAN pedidos(?! USING)/.test(String(p))), plano.join("\n"));
 });
 
 test("retirada fica pronta, e cancelar vale até a entrega", async () => {

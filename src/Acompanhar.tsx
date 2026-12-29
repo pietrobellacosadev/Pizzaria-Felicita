@@ -1,6 +1,6 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { AVALIAR, WHATSAPP } from "../compartilhado/loja.ts";
 import { type Etapa, etapa, formaDePagar, hora, mensagem, type Pedido, previsao, reais, recado } from "../compartilhado/pedido.ts";
@@ -24,7 +24,7 @@ export function Acompanhar() {
 }
 
 const TITULOS: Record<Etapa, [entrega: string, retirada: string]> = {
-  enviado: ["Seu pedido chegou na cozinha", "Seu pedido chegou na cozinha"],
+  enviado: ["Pedido enviado", "Pedido enviado"],
   preparo: ["Está no forno", "Está no forno"],
   saiu: ["Está a caminho", "Está pronto"],
   entregue: ["Buon appetito!", "Buon appetito!"],
@@ -35,27 +35,30 @@ function Andamento({ numero }: { numero: number }) {
   const { dados: p, erro: semRede, reler, setDados } = useVivo<Pedido>(`/pedidos/${numero}`);
   const { ocupado, erro, executar } = useAcao();
   const { recarregar } = useConta();
+  const acabou = !!(p?.entregue_em || p?.cancelado_em);
+  useEffect(() => { if (acabou) recarregar(); }, [acabou, recarregar]); // tira o atalho do pedido das outras telas
   if (!p) return semRede ? <Falha erro={semRede} tentar={reler} /> : <p role="status">Carregando…</p>;
 
   const onde = etapa(p), entrega = p.tipo === "entrega", andando = onde === "preparo" || (onde === "saiu" && entrega);
   const atrasou = andando && Date.now() > previsao(p) + 5 * 60_000;
-  const confirma = (feito: "recebi" | "avaliei") => executar(async () => (setDados(await api(`/pedidos/${numero}/${feito}`, undefined, "PUT")), recarregar()));
+  const semResposta = onde === "enviado" && Date.now() > p.criado_em + 10 * 60_000;
+  const confirma = (feito: "recebi" | "avaliei") => executar(async () => setDados(await api(`/pedidos/${numero}/${feito}`, undefined, "PUT")));
   return (
     <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[1.35fr_1fr]">
       <section aria-label="Andamento do pedido" className="min-w-0">
         <div className="relative overflow-hidden rounded-3xl border border-ouro/60 bg-[radial-gradient(ellipse_at_50%_35%,#5a1a15,#240f0b_75%)]">
           <AnimatePresence initial={false} mode="popLayout"><m.div key={onde} initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -60 }} className="w-full"><Cena etapa={onde} entrega={entrega} numero={numero} /></m.div></AnimatePresence>
         </div>
-        <m.div key={onde} {...CHEGA} role="status" className="mt-7 text-center">
+        <div role="status"><m.div key={onde} {...CHEGA} className="mt-7 text-center">
           <p className="text-base text-cinza">Pedido nº {numero}</p>
           <h1 className="friso mt-1 text-[2.6rem]! sm:text-5xl!">{TITULOS[onde][entrega ? 0 : 1]}</h1>
-          {atrasou ? <p className="mx-auto mt-4 max-w-md text-balance">Passou um pouco da hora prevista. Já deve estar terminando; se precisar, chame no WhatsApp.</p>
+          {atrasou ? <p className="mx-auto mt-4 max-w-md text-balance">Passou um pouco da hora prevista. Já deve estar {onde === "saiu" ? "chegando" : "terminando"}; se precisar, chame no WhatsApp.</p>
             : andando ? <p className="mt-4">{entrega ? "Chega" : "Fica pronto"} por volta das <strong className="block font-titulo text-5xl leading-tight font-semibold text-acento lining-nums">{hora(previsao(p))}</strong></p>
-              : <p className="mx-auto mt-4 max-w-md text-balance">{recado(p).texto}</p>}
-        </m.div>
+              : <p className="mx-auto mt-4 max-w-md text-balance">{semResposta ? "A pizzaria ainda não confirmou. Para garantir, envie o pedido pelo WhatsApp." : recado(p).texto}</p>}
+        </m.div></div>
         {onde !== "cancelado" && <Caminho p={p} onde={onde} entrega={entrega} />}
         <div className="mx-auto mt-8 grid max-w-md gap-3">
-          <Erro>{erro}</Erro>
+          <Erro>{erro || (semRede && "Sem conexão: esta tela pode estar atrasada.")}</Erro>
           {onde === "saiu" && <form className="grid" onSubmit={(e) => (e.preventDefault(), confirma("recebi"))}><Enviar ocupado={ocupado} className="min-h-14! text-lg">{entrega ? "Recebi meu pedido" : "Já retirei"}</Enviar></form>}
           {onde === "entregue" && AVALIAR && <Avaliar p={p} ocupado={ocupado} avaliei={() => confirma("avaliei")} />}
           {(onde === "enviado" || onde === "preparo" || onde === "saiu") && <LigarAvisos texto="Quer saber de cada etapa sem ficar nesta tela?" />}
@@ -120,7 +123,7 @@ export function LigarAvisos({ texto }: { texto: string }) {
   return (
     <div className="cartao grid justify-items-center gap-3 text-center">
       <p className="text-balance">{texto}</p>
-      {avisos === "instalar" ? <p className="text-base text-cinza">No iPhone, as notificações chegam com o app instalado. {comoInstalar}</p>
+      {avisos === "instalar" ? <p className="text-base text-cinza">No iPhone e no iPad, as notificações chegam com o app instalado. {comoInstalar}</p>
         : avisos === "negados" ? <p className="text-base text-cinza">As notificações estão bloqueadas para este site. Para ligar, abra as configurações do navegador e permita.</p>
           : <button type="button" disabled={ocupado} onClick={() => executar(pede)} className="vazado w-full"><Icone nome="sino" />{ocupado ? "Ligando…" : "Ligar notificações"}</button>}
       <Erro>{erro}</Erro>

@@ -84,7 +84,7 @@ function Fechar({ eu }: { eu: Eu }) {
       <section aria-labelledby="t-receber" className="@container grid gap-4">
         <h2 id="t-receber" className="text-3xl!">Como quer receber</h2>
         <SegmentedControl aria-labelledby="t-receber" className="escolha" value={tipo} onValueChange={(tipo) => muda({ tipo })} items={[{ value: "entrega", label: "Entrega" }, { value: "retirada", label: "Vou retirar" }]} />
-        <Estica className="space-y-4">{!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. O horário a gente combina pelo WhatsApp.</p> : (
+        <Estica className="space-y-4">{!entrega ? <p>Retire em <a href={`https://www.google.com/maps/dir/?api=1&destination=${LUGAR}`} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{ENDERECO}</a>. A pizzaria diz o horário quando aceitar o pedido.</p> : (
           <>
             {eu.enderecos.length > 0 && (
               <div role="radiogroup" aria-label="Endereço da entrega" className="grid gap-3">

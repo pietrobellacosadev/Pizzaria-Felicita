@@ -277,7 +277,8 @@ app.post("/api/painel/fotos", async (c) => {
 
 /** Os abertos e os das últimas 12 horas. */
 app.get("/api/painel/pedidos", async (c) => {
-  const r = await c.env.DB.prepare(`SELECT ${CAMPOS} FROM pedidos WHERE criado_em > ?1 OR (entregue_em IS NULL AND cancelado_em IS NULL) ORDER BY numero DESC LIMIT 200`).bind(Date.now() - 12 * HORA).all();
+  // Duas buscas, cada uma no seu índice, em vez de um OR; o `+` impede o banco de seguir a ordem dos números. Dos dois jeitos ele leria o histórico inteiro.
+  const r = await c.env.DB.prepare(`SELECT ${CAMPOS} FROM pedidos WHERE numero IN (SELECT +numero FROM pedidos WHERE criado_em > ?1 UNION ALL SELECT +numero FROM pedidos WHERE entregue_em IS NULL AND cancelado_em IS NULL) ORDER BY (entregue_em IS NULL AND cancelado_em IS NULL) DESC, numero DESC LIMIT 200`).bind(Date.now() - 12 * HORA).all();
   return c.json(r.results.map(comItens));
 });
 /** [o que grava, em que situação vale]. A situação vai no próprio UPDATE: dois aparelhos da pizzaria tocando juntos não pulam etapa nem avisam duas vezes. */
@@ -287,10 +288,11 @@ const PASSOS: Record<string, [string, string]> = {
   entregue: ["entregue_em = ?1", "saiu_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL"],
   cancelado: ["cancelado_em = ?1", "entregue_em IS NULL AND cancelado_em IS NULL"],
 };
-/** Desfaz o último toque, sem avisar o cliente. */
+/** Desfaz o último toque. O cliente só é avisado quando era um cancelamento: senão, a última notícia dele seria que não vem pizza. */
 const VOLTAS: typeof PASSOS = {
   preparo: ["aceito_em = NULL, preparo_min = NULL, entrega_min = NULL", "aceito_em IS NOT NULL AND saiu_em IS NULL AND cancelado_em IS NULL"],
   saiu: ["saiu_em = NULL", "saiu_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL"],
+  entregue: ["entregue_em = NULL", "entregue_em IS NOT NULL AND avaliado_em IS NULL AND cancelado_em IS NULL"],
   cancelado: ["cancelado_em = NULL", "cancelado_em IS NOT NULL"],
 };
 // O `AND ?1 AND ?3 AND ?4` não filtra nada: o banco recusa valor que o comando não usa, e nem toda etapa usa todos.
@@ -302,7 +304,7 @@ app.put("/api/painel/pedidos/:numero{[0-9]+}", async (c) => {
   const linha = await c.env.DB.prepare(`UPDATE pedidos SET ${grava} WHERE numero = ?2 AND ${vale} AND ?1 AND ?3 AND ?4 RETURNING cliente_id, ${CAMPOS}`).bind(Date.now(), numero, aceita ? (d.preparo as number) : 1, aceita ? (d.entrega as number) : 1).first();
   if (!linha) falha(409, "Este pedido já tinha mudado de etapa. Confira a lista.");
   const { cliente_id, ...resto } = linha, p = comItens(resto);
-  if (!volta) manda(c, "cliente_id = ?", cliente_id, { titulo: manchete(p), texto: recado(p).texto, rota: `/pedido/${numero}` });
+  if (!volta || para === "cancelado") manda(c, "cliente_id = ?", cliente_id, { titulo: manchete(p), texto: recado(p).texto, rota: `/pedido/${numero}` });
   return c.json(p);
 });
 
@@ -331,6 +333,8 @@ app.put("/api/eu", async (c) => {
 /** Leva junto pedidos e endereços: quem pede para sair tem direito a não deixar nada. */
 app.delete("/api/eu", async (c) => {
   const id = dono(c), db = c.env.DB;
+  // A pizzaria está com ele na mão: apagado, sumiria do painel com o endereço. Depois de 12 horas, um pedido que ela esqueceu de fechar não prende a conta.
+  if (await db.prepare("SELECT 1 FROM pedidos WHERE cliente_id = ? AND criado_em > ? AND aceito_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL").bind(id, Date.now() - 12 * HORA).first()) falha(409, "Você tem um pedido em andamento. Apague a conta depois que ele chegar.");
   await db.batch([db.prepare("DELETE FROM cadastros WHERE email = (SELECT email FROM clientes WHERE id = ?)").bind(id), ...["pedidos", "enderecos", "sessoes"].map((t) => db.prepare(`DELETE FROM ${t} WHERE cliente_id = ?`).bind(id)), db.prepare("DELETE FROM clientes WHERE id = ?").bind(id)]);
   deleteCookie(c, "sessao", { path: "/" });
   return c.json({ ok: true });

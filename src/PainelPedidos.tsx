@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { type Etapa, etapa, formaDePagar, hora, manchete, mensagemAoCliente, type Pedido, previsao, reais, telefone } from "../compartilhado/pedido.ts";
 import { LigarAvisos } from "./Acompanhar.tsx";
 import { api, useAcao, useVivo, zap } from "./api.ts";
+import { quando } from "./Perfil.tsx";
 import { CHEGA, Enviar, Erro, Falha, Icone, WhatsApp } from "./ui.tsx";
 
 type Passo = (p: Pedido, corpo: { etapa: Etapa; volta?: true; preparo?: number; entrega?: number }) => Promise<void>;
@@ -26,7 +27,7 @@ export function PainelPedidos() {
     try {
       const novo = await api<Pedido>(`/painel/pedidos/${p.numero}`, corpo, "PUT");
       setDados((lista) => lista?.map((x) => (x.numero === novo.numero ? novo : x)));
-      setAvisar(corpo.volta || novo.entregue_em ? undefined : novo);
+      setAvisar((corpo.volta && corpo.etapa !== "cancelado") || novo.entregue_em ? undefined : novo);
     } catch (e) {
       reler(); // outro aparelho da pizzaria ou o próprio cliente pode ter andado com ele
       throw e;
@@ -73,18 +74,18 @@ export function PainelPedidos() {
 
 function Cartao({ p, ocupado, passo, cancelar }: { p: Pedido; ocupado: boolean; passo: Passo; cancelar: () => void }) {
   const onde = etapa(p), entrega = p.tipo === "entrega", correndo = onde === "preparo" || (onde === "saiu" && entrega);
-  const atrasado = correndo && Date.now() > previsao(p);
+  const atrasado = correndo && Date.now() > previsao(p), deOutroDia = Date.now() - p.criado_em > 12 * 3_600_000; // o que ficou em aberto continua na lista
   return (
     <article className="cartao grid gap-3" aria-label={`Pedido nº ${p.numero}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-titulo text-2xl font-semibold lining-nums">Nº {p.numero} · {entrega ? "Entrega" : "Retirada"}</h3>
-          <p className="text-base text-cinza">Pedido às {hora(p.criado_em)}{correndo && <>, previsto para <strong className={atrasado ? "text-acento" : "text-tinta"}>{hora(previsao(p))}{atrasado && " (atrasado)"}</strong></>}</p>
+          <p className="text-base text-cinza">{deOutroDia ? <strong className="text-acento">Pedido de {quando(p.criado_em)}</strong> : <>Pedido às {hora(p.criado_em)}</>}{correndo && !deOutroDia && <>, previsto para <strong className={atrasado ? "text-acento" : "text-tinta"}>{hora(previsao(p))}{atrasado && " (atrasado)"}</strong></>}</p>
         </div>
-        {onde !== "entregue" && (
+        {!p.avaliado_em && (
           <Menu className="opcoes" align="end" aria-label={`Opções do pedido nº ${p.numero}`} items={[
             ...(onde === "enviado" ? [] : [{ label: onde === "cancelado" ? "Desfazer cancelamento" : "Voltar uma etapa", icon: <Icone nome="sobe" />, disabled: ocupado, onSelect: () => void passo(p, { etapa: onde, volta: true }) }]),
-            ...(onde === "cancelado" ? [] : [{ label: onde === "enviado" ? "Recusar pedido" : "Cancelar pedido", icon: <Icone nome="fechar" />, destructive: true, disabled: ocupado, onSelect: cancelar }]),
+            ...(onde === "cancelado" || onde === "entregue" ? [] : [{ label: onde === "enviado" ? "Recusar pedido" : "Cancelar pedido", icon: <Icone nome="fechar" />, destructive: true, disabled: ocupado, onSelect: cancelar }]),
           ]} />
         )}
       </div>
@@ -109,7 +110,8 @@ function lembrados(): { preparo: number; entrega: number } {
   try { return { preparo: 40, entrega: 20, ...JSON.parse(localStorage.getItem(TEMPOS) ?? "{}") }; } catch { return { preparo: 40, entrega: 20 }; }
 }
 function Aceitar({ p, ocupado, passo }: { p: Pedido; ocupado: boolean; passo: Passo }) {
-  const [tempos, setTempos] = useState(lembrados);
+  const [mexido, setTempos] = useState<ReturnType<typeof lembrados>>();
+  const tempos = mexido ?? lembrados(); // relido a cada vez: quem já esperava na lista também pega o último tempo usado
   const aceita = (e: FormEvent) => {
     e.preventDefault();
     try { localStorage.setItem(TEMPOS, JSON.stringify(tempos)); } catch {}
