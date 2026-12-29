@@ -2,7 +2,7 @@ import { Glass } from "glisse";
 import { AnimatePresence, type Transition, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { type ComponentProps, type InputHTMLAttributes, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { foto } from "../compartilhado/cardapio.ts";
+import { CAPA, CAPA_EM_PE } from "../compartilhado/cardapio.ts";
 import { situacao, WHATSAPP } from "../compartilhado/loja.ts";
 import { zap } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
@@ -45,13 +45,9 @@ export function Foto({ className = "", ...resto }: ComponentProps<"img">) {
 }
 
 /** A foto da abertura, também atrás da entrada: de uma tela para a outra ela já está no aparelho. */
-const CAPA = "1762922425256-621f056e1ebb";
-export const FotoDaCapa = () => (
-  <picture>
-    <source media="(orientation: portrait)" srcSet={foto(CAPA, 900, 1600, 0.75, 0.5)} />
-    <Foto src={foto(CAPA, 1920, 1200)} loading="eager" fetchPriority="high" />
-  </picture>
-);
+export const FotoDaCapa = () => <FotoLarga src={CAPA} emPe={CAPA_EM_PE} loading="eager" decoding="sync" fetchPriority="high" />;
+/** Com a tela em pé, um corte menor da foto: o celular baixa e desenha bem menos. */
+export const FotoLarga = ({ emPe, ...resto }: { emPe: string } & ComponentProps<"img">) => <picture><source media="(orientation: portrait)" srcSet={emPe} /><Foto {...resto} /></picture>;
 
 /** Se a pizzaria está aberta, reavaliado enquanto a página fica na tela: quem espera as 18h não precisa recarregar. */
 export function useSituacao() {

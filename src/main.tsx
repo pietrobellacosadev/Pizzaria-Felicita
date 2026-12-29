@@ -4,7 +4,6 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./aplicativo.ts";
 import { Cardapio } from "./TelaCardapio.tsx";
-import "./estilo.css";
 import { Inicio } from "./Inicio.tsx";
 import { Painel } from "./Painel.tsx";
 import { Pedido } from "./Pedido.tsx";

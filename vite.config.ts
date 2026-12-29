@@ -1,20 +1,36 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { defineConfig, type Plugin } from "vite";
+import { Abertura } from "./src/Abertura.tsx";
 
-/** O glisse não deixa escolher a velocidade da barra de navegação, que ia seca de uma aba à outra. Aqui a mola dela fica mais lenta; com o dedo arrastando, continua colada nele. */
-export const barraFluida: Plugin = {
-  name: "barra-fluida",
+const TOQUE = 'matchMedia("(pointer: coarse)").matches';
+/** O que o glisse não deixa escolher: [como está, como fica]. */
+const TROCAS = [
+  // A barra de navegação ia seca de uma aba à outra. A mola dela fica mais lenta; com o dedo arrastando, continua colada nele.
+  ["= gesture ? DRAG : REST;", "= bendsBackdrop ? (gesture?.moved ? DRAG : [85, 17, 130, 20]) : gesture ? DRAG : REST;"],
+  // No celular ele travava a abertura: ensaiava escondido o menu e a barra, e desenhava o brilho das bordas ponto a ponto no triplo do tamanho.
+  ["const quiet = () => document.hidden ||", `const quiet = () => document.hidden || ${TOQUE} ||`],
+  ["edge, Math.min(devicePixelRatio || 1, 3));", `edge, Math.min(devicePixelRatio || 1, ${TOQUE} ? 1.5 : 3));`],
+];
+export const ajustaGlisse: Plugin = {
+  name: "ajusta-glisse",
   enforce: "pre",
   config: () => ({ optimizeDeps: { exclude: ["glisse"] } }), // pré-compilado, ele não passaria pelo transform
   transform(codigo, id) {
     if (!/glisse\/dist\/index\.js/.test(id)) return;
-    const novo = codigo.replace("= gesture ? DRAG : REST;", "= bendsBackdrop ? (gesture?.moved ? DRAG : [85, 17, 130, 20]) : gesture ? DRAG : REST;");
-    if (novo === codigo) this.error("O glisse mudou por dentro: reveja a mola da barra de navegação.");
-    return { code: novo, map: null };
+    for (const [de, para] of TROCAS) {
+      if (codigo.split(de).length !== 2) this.error(`O glisse mudou por dentro: reveja "${de}" no vite.config.ts.`);
+      codigo = codigo.replace(de, para);
+    }
+    return { code: codigo, map: null };
   },
 };
+
+/** Põe a capa com a logo dentro do index.html: ela aparece e se move enquanto o programa ainda está baixando. */
+export const abertura: Plugin = { name: "abertura", transformIndexHtml: (html) => html.replace("<!--abertura-->", () => renderToStaticMarkup(createElement(Abertura))) };
 
 export default defineConfig(({ command }) => {
   // Em modo de desenvolvimento o servidor devolve o código de acesso na tela: o site publicado nunca pode sair assim.
@@ -26,5 +42,5 @@ export default defineConfig(({ command }) => {
       Object.assign(c, { main: "worker/index.ts", assets: { not_found_handling: "single-page-application", run_worker_first: ["/api/*"] } });
     },
   });
-  return { plugins: [barraFluida, react(), tailwindcss(), local], server: { port: 5176, strictPort: true } };
+  return { plugins: [ajustaGlisse, abertura, react(), tailwindcss(), local], server: { port: 5176, strictPort: true } };
 });

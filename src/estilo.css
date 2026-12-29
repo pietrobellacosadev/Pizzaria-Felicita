@@ -54,8 +54,29 @@
 @keyframes treme { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .digito, .treme { animation: none; } .botao, .vazado, .borda, .texto, .vidro-botao, .opcao, .marca { transition-property: background-color, border-color, color, opacity !important; } }
 
+/* A logo se monta: a faixa abre do meio, o nome é escrito, os pingos pulam. Só `transform` e `opacity`, que a placa de vídeo move sozinha. */
+@keyframes desce { to { transform: translateY(140px); } }
+@keyframes faixa { from { opacity: 0; transform: scaleX(0.15); } }
+@keyframes ponta { from { opacity: 0; transform: translateX(var(--de)); } }
+@keyframes janela { from { transform: translateX(-100%) skewX(-24deg); } }
+@keyframes escrito { from { transform: skewX(24deg) translateX(100%); } }
+@keyframes pulo { from { opacity: 0; transform: scale(0); } }
+@keyframes estrela { from { opacity: 0; transform: scale(0) rotate(-180deg); } }
+.logo { position: relative; aspect-ratio: 1516 / 670; width: min(100%, 28rem); }
+@media (width >= 48rem) { .logo { width: 32rem; } }
+.logo > * { position: absolute; }
+.logo :is(svg, .escrita) { animation: var(--t, 0.45s) cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) both; }
+.logo .faixa { animation-name: faixa; }
+.logo .ponta-e { --de: 90%; animation-name: ponta; }
+.logo .ponta-d { --de: -90%; animation-name: ponta; }
+.logo .escrita { overflow: hidden; animation-name: janela; animation-timing-function: cubic-bezier(0.45, 0.1, 0.4, 1); }
+.logo .escrita svg { width: 100%; height: 100%; animation-name: escrito; animation-timing-function: inherit; }
+.logo .pulo { animation-name: pulo; animation-timing-function: cubic-bezier(0.3, 1.7, 0.5, 1); }
+.logo .estrela { animation-name: estrela; animation-timing-function: cubic-bezier(0.3, 1.7, 0.5, 1); }
+@media (prefers-reduced-motion: reduce) { .logo :is(svg, .escrita) { animation: none; } }
+
 @layer base {
-  html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-tinta) 35%, transparent) transparent; }
+  html { scrollbar-width: thin; scrollbar-color: var(--color-acento) var(--color-areia); }
   body { @apply bg-papel font-sans text-[1.0625rem] leading-relaxed text-tinta antialiased; }
   h1, h2 { @apply text-titulo font-titulo font-medium text-balance lining-nums; }
   h1 { @apply text-[2.75rem] leading-[1.08] sm:text-6xl; }
@@ -68,6 +89,15 @@
 }
 
 @layer components {
+  /* A capa, igual no index.html e no Início: a altura da logo só depende da tela, para ela não pular quando o resto da página chega. */
+  .capa { --color-acento: var(--color-ouro); @apply relative grid min-h-svh content-start justify-items-center overflow-hidden bg-noite px-6 pt-[max(5rem,calc(50svh-16.35rem))] pb-28 text-white md:pt-[max(5rem,calc(50svh-15rem))] md:pb-16; }
+  .capa > picture { @apply absolute inset-0 after:absolute after:inset-0 after:bg-[#140b07]/62; }
+  .capa > picture img { @apply size-full object-cover; }
+  /* A foto desce mais devagar que a página. Só no computador: no celular, o vidro por cima dela seria refeito a cada quadro. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) { .capa > picture { animation: desce linear both; animation-timeline: scroll(root); animation-range: 0 900px; } } }
+  #abertura { @apply absolute inset-x-0 top-0; }
+  /* A página ainda não tem altura: sem reservar a barra de rolagem, a logo andaria para o lado quando ela aparecesse. */
+  :root:has(#abertura) { overflow-y: scroll; }
   /* O traço com a estrela da faixa da logo, embaixo dos títulos. */
   .friso::after { content: ""; display: block; width: 8.5rem; height: 0.85rem; margin-top: 0.9rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 16' fill='%23c9a24e'%3E%3Cpath d='M0 7.400h64v1.200H0zM96 7.400h64v1.200H96zM80 0l2.200 5.800L88 8l-5.800 2.200L80 16l-2.200-5.800L72 8l5.800-2.200z'/%3E%3C/svg%3E") center / contain no-repeat; }
   .friso.text-center::after, .text-center > .friso::after { margin-inline: auto; }

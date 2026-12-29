@@ -1,4 +1,4 @@
-import { useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useInView } from "motion/react";
 import * as m from "motion/react-m";
 import { type ComponentProps, useRef } from "react";
 import { Link } from "react-router";
@@ -7,7 +7,7 @@ import { BAIRRO, CIDADE, ENDERECO, HORARIO, LUGAR, RUA, SEMANA } from "../compar
 import { useCardapio } from "./cardapio.ts";
 import { Prato } from "./TelaCardapio.tsx";
 import { LogoAnimada } from "./Logo.tsx";
-import { EsperaCardapio, BotaoVidro, Foto, FotoDaCapa, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
+import { EsperaCardapio, BotaoVidro, Foto, FotoDaCapa, FotoLarga, Icone, linkZap, useSituacao, WhatsApp } from "./ui.tsx";
 
 type NomeDoIcone = ComponentProps<typeof Icone>["nome"];
 const FATOS: [NomeDoIcone, string][] = [["casa", "Entrega na sua casa"], ["sacola", "Ou retirada no local"], ["relogio", `${HORARIO.dias}, ${HORARIO.horas}`], ["cartao", "Pix, cartão ou dinheiro"]];
@@ -18,28 +18,20 @@ const Redondo = ({ nome }: { nome: NomeDoIcone }) => <span className="grid size-
 export function Inicio() {
   const { aberta, texto } = useSituacao();
   const destaques = useCardapio().secoes?.find((s) => s.itens.length)?.itens.filter((i) => !i.esgotado).slice(0, 3);
-  const parado = useReducedMotion();
-  const { scrollY } = useScroll();
-  const desce = useTransform(scrollY, [0, 900], [0, parado ? 0 : 140]);
   return (
     <>
-      <section data-foto className="[--color-acento:var(--color-ouro)] relative grid min-h-svh place-items-center overflow-hidden bg-noite px-6 pt-20 pb-28 text-white md:pb-16">
-        <m.div style={{ y: desce }} initial={{ scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 2.6, ease: [0.2, 0.7, 0.2, 1] }} className="absolute inset-0">
-          <FotoDaCapa />
+      <section data-foto className="capa">
+        <FotoDaCapa />
+        <LogoAnimada />
+        <m.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }} className="relative mt-8 grid w-full max-w-3xl justify-items-center text-center md:mt-10">
+          <p className="sobre-foto font-titulo text-[2rem] leading-tight font-medium text-balance sm:text-[2.75rem]">A pizza italiana na sua casa</p>
+          <p className="sobre-foto mt-3 text-lg text-balance">Delivery e retirada, {HORARIO.dias.toLowerCase()}, {HORARIO.horas}</p>
+          <div className="mt-8 flex justify-center gap-3 max-sm:w-full max-sm:flex-col">
+            <Link to="/cardapio" className="botao">Fazer pedido</Link>
+            <BotaoVidro href={linkZap}><WhatsApp />Falar no WhatsApp</BotaoVidro>
+          </div>
+          <p className="sobre-foto mt-6 flex items-center gap-2.5"><span aria-hidden className={`size-2.5 rounded-full ${aberta ? "bg-[#6fdc8c]" : "bg-ouro"}`} />{texto}</p>
         </m.div>
-        <div aria-hidden className="absolute inset-0 bg-[#140b07]/62" />
-        <div className="relative grid w-full max-w-3xl justify-items-center text-center">
-          <h1 className="w-full max-w-md md:max-w-lg"><LogoAnimada className="w-full overflow-visible drop-shadow-[0_8px_22px_rgb(0_0_0/.45)]" /></h1>
-          <m.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.8 }} className="mt-8 grid w-full justify-items-center md:mt-10">
-            <p className="sobre-foto font-titulo text-[2rem] leading-tight font-medium text-balance sm:text-[2.75rem]">A pizza italiana na sua casa</p>
-            <p className="sobre-foto mt-3 text-lg text-balance">Delivery e retirada, {HORARIO.dias.toLowerCase()}, {HORARIO.horas}</p>
-            <div className="mt-8 flex justify-center gap-3 max-sm:w-full max-sm:flex-col">
-              <Link to="/cardapio" className="botao">Fazer pedido</Link>
-              <BotaoVidro href={linkZap}><WhatsApp />Falar no WhatsApp</BotaoVidro>
-            </div>
-            <p className="sobre-foto mt-6 flex items-center gap-2.5"><span aria-hidden className={`size-2.5 rounded-full ${aberta ? "bg-[#6fdc8c]" : "bg-ouro"}`} />{texto}</p>
-          </m.div>
-        </div>
       </section>
 
       <section className="mx-auto grid max-w-6xl items-center gap-x-16 gap-y-9 px-4 py-20 md:grid-cols-2 md:px-8 md:py-28">
@@ -53,7 +45,7 @@ export function Inicio() {
       </section>
 
       <section className="relative grid min-h-112 [--color-acento:var(--color-ouro)] items-end overflow-hidden bg-noite text-white md:min-h-[42rem] md:items-center">
-        <div className="absolute inset-0"><Foto src={foto("1520201163981-8cc95007dd2a", 1920, 1100)} className="max-md:object-[62%_50%]" /></div>
+        <div className="absolute inset-0"><FotoLarga src={foto("1520201163981-8cc95007dd2a", 1920, 1100)} emPe={foto("1520201163981-8cc95007dd2a", 900, 1000, 0.6)} /></div>
         <div aria-hidden className="absolute inset-0 bg-linear-to-t from-noite/90 via-noite/60 to-transparent md:bg-linear-to-r md:from-noite/90 md:via-noite/50" />
         <m.div {...aparece()} className="relative mx-auto w-full max-w-6xl px-4 py-12 md:px-8">
           <h2 className="max-w-md text-white text-5xl! md:text-7xl!">Hoje pede pizza</h2>

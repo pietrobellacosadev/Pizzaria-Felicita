@@ -21,7 +21,7 @@ export type Conta = { eu?: Eu | null; erroDaConta: string; recarregar: () => Pro
 export const useConta = () => useOutletContext<Conta>();
 
 export function Site() {
-  const { pathname, hash, key } = useLocation();
+  const { pathname, hash, key } = useLocation(); // na primeira página aberta, `key` é "default"
   const { qtd } = useCarrinho();
   const [eu, setEu] = useState<Eu | null>();
   const [erroDaConta, setErro] = useState("");
@@ -70,7 +70,7 @@ export function Site() {
       </header>
       <nav aria-label="Principal" data-theme={abasNaFoto || escuro ? "dark" : "light"} className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center *:pointer-events-auto md:hidden"><TabBar items={abas} value={pathname} link={Aba} /></nav>
       <AnimatePresence>{qtd > 0 && pathname !== "/pedido" && <Carrinho qtd={qtd} />}</AnimatePresence>
-      <m.main key={pathname} {...CHEGA} className="flex-1"><Outlet context={{ eu, erroDaConta, recarregar } satisfies Conta} /></m.main>
+      <m.main key={pathname} {...CHEGA} initial={key !== "default" && CHEGA.initial} className="flex-1"><Outlet context={{ eu, erroDaConta, recarregar } satisfies Conta} /></m.main>
       <Rodape />
       <Detalhe />
     </div>

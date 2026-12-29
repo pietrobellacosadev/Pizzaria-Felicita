@@ -15,9 +15,22 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/api/cardapio" as="fetch" crossorigin />
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
-    <script>try { document.documentElement.dataset.theme = localStorage.getItem("felicita:tema") || "light"; } catch {}</script>
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem("felicita:tema") || "light"; } catch {}
+      // No celular o vidro só desfoca: entortar o que passa atrás dele deixava a rolagem pesada.
+      if (matchMedia("(pointer: coarse)").matches) document.documentElement.dataset.glisseRefraction = "off";
+    </script>
+    <link rel="stylesheet" href="/src/estilo.css" />
   </head>
   <body>
+    <template><!--abertura--></template>
+    <script>
+      if (location.pathname === "/" && !location.hash) {
+        document.body.append(document.querySelector("template").content);
+        const capa = document.getElementById("abertura");
+        requestAnimationFrame(() => (capa.dataset.desde = performance.now()));
+      }
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
