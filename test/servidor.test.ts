@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createDecipheriv, createECDH, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, mock, test } from "node:test";
 import type { Item } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
-import { mensagem, type Pedido, reais } from "../compartilhado/pedido.ts";
+import { etapa, hora, mensagem, mensagemAoCliente, type Pedido, previsao, reais, recado } from "../compartilhado/pedido.ts";
+import { cifra, enderecoDeAviso } from "../worker/aviso.ts";
 import servidor from "../worker/index.ts";
 
 const SABADO = Date.parse("2027-01-02T19:30:00-03:00"), SEGUNDA = Date.parse("2027-01-04T19:30:00-03:00");
 mock.timers.enable({ apis: ["Date"], now: SABADO });
 let codigo = "", carta: { html: string; text: string }, emailCai = false;
 let google: { email: string; email_verified: boolean; name?: string } | null, troca: URLSearchParams; // quem o Google diz que é, e o que mandamos para saber
-mock.method(globalThis, "fetch", async (url: string, o: { body: any }) => url === "https://oauth2.googleapis.com/token" ? ((troca = o.body), google ? Response.json({ id_token: `x.${Buffer.from(JSON.stringify(google)).toString("base64url")}.x` }) : new Response("{}", { status: 400 })) : ((carta = JSON.parse(o.body)), (codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
+const empurrados: { url: string; headers: Record<string, string>; body: Uint8Array }[] = []; // o que foi para o serviço de notificação
+mock.method(globalThis, "fetch", async (url: string, o: { headers: any; body: any }) => url.includes("googleapis.com/fcm") ? (empurrados.push({ url, ...o }), new Response("", { status: url.endsWith("morto") ? 410 : 201 })) : url === "https://oauth2.googleapis.com/token" ? ((troca = o.body), google ? Response.json({ id_token: `x.${Buffer.from(JSON.stringify(google)).toString("base64url")}.x` }) : new Response("{}", { status: 400 })) : ((carta = JSON.parse(o.body)), (codigo = JSON.parse(o.body).subject.slice(0, 6)), new Response("{}", { status: emailCai ? 500 : 200 })));
 mock.method(console, "error", () => {});
 beforeEach(() => ((emailCai = false), mock.timers.setTime(SABADO)));
 
@@ -34,7 +36,9 @@ function pizzaria() {
   const pessoa = (ip = "local") => {
     const biscoitos = new Map<string, string>();
     return async (metodo: string, rota: string, corpo?: unknown) => {
-      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: [...biscoitos].map((b) => b.join("=")).join("; ") }, body: corpo instanceof Uint8Array ? corpo : corpo && JSON.stringify(corpo) } as RequestInit, { DB, REMETENTE: "x", GOOGLE_ID: "id", GOOGLE_SEGREDO: "chave", EQUIPE: "outra@x.com, Dona@X.com" } as any);
+      const depois: Promise<unknown>[] = [];
+      const r = await servidor.request(`http://x/api${rota}`, { method: metodo, headers: { "content-type": "application/json", origin: "http://x", "cf-connecting-ip": ip, cookie: [...biscoitos].map((b) => b.join("=")).join("; ") }, body: corpo instanceof Uint8Array ? corpo : corpo && JSON.stringify(corpo) } as RequestInit, { DB, REMETENTE: "x", GOOGLE_ID: "id", GOOGLE_SEGREDO: "chave", EQUIPE: "outra@x.com, Dona@X.com" } as any, { waitUntil: (p: Promise<unknown>) => depois.push(p), passThroughOnException() {}, props: {} } as any);
+      await Promise.all(depois);
       for (const b of r.headers.getSetCookie()) { const [, nome, valor] = b.match(/^(\w+)=([^;]*)/)!; valor ? biscoitos.set(nome, valor) : biscoitos.delete(nome); }
       return { status: r.status, para: r.headers.get("location"), d: (r.headers.get("content-type")?.includes("json") ? await r.json() : new Uint8Array(await r.arrayBuffer())) as any };
     };
@@ -295,4 +299,117 @@ test("apagar a conta leva tudo da pessoa e nada dos outros", async () => {
   for (const t of ["clientes", "enderecos", "pedidos", "sessoes", "cadastros"]) assert.equal(loja.db.prepare(`SELECT count(*) n FROM ${t}`).get()!.n, 1, t);
   assert.equal((await bia("GET", "/pedidos")).d.length, 1);
   assert.equal((await loja.pessoa()("DELETE", "/eu")).status, 401);
+});
+
+/** Um aparelho com as notificações ligadas: decifra o que chega como o navegador faria. */
+function aparelho(nome: string) {
+  const par = createECDH("prime256v1"), auth = randomBytes(16), publica = par.generateKeys();
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${nome}`;
+  const chega = () => empurrados.splice(0).filter((e) => e.url === endpoint).map(({ body, headers }) => {
+    const b = Buffer.from(body), sal = b.subarray(0, 16), deles = b.subarray(21, 86);
+    const h = (seg: Buffer, sl: Buffer, info: Buffer, n: number) => Buffer.from(hkdfSync("sha256", seg, sl, info, n));
+    const base = h(par.computeSecret(deles), auth, Buffer.concat([Buffer.from("WebPush: info\0"), publica, deles]), 32);
+    const d = createDecipheriv("aes-128-gcm", h(base, sal, Buffer.from("Content-Encoding: aes128gcm\0"), 16), h(base, sal, Buffer.from("Content-Encoding: nonce\0"), 12));
+    d.setAuthTag(b.subarray(-16));
+    const texto = Buffer.concat([d.update(b.subarray(86, -16)), d.final()]);
+    return { ...JSON.parse(texto.subarray(0, -1).toString()), assinatura: headers.authorization };
+  });
+  return { chega, dados: { endpoint, keys: { p256dh: publica.toString("base64url"), auth: auth.toString("base64url") } } };
+}
+
+test("a notificação é cifrada como no exemplo da RFC 8291", async () => {
+  const publica = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", b = Buffer.from(publica, "base64url");
+  const jwk = { kty: "EC", crv: "P-256", x: b.subarray(1, 33).toString("base64url"), y: b.subarray(33).toString("base64url") }, C = { name: "ECDH", namedCurve: "P-256" };
+  const par = { publicKey: await crypto.subtle.importKey("jwk", jwk, C, true, []), privateKey: await crypto.subtle.importKey("jwk", { ...jwk, d: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw" }, C, true, ["deriveBits"]) };
+  const r = await cifra("When I grow up, I want to be a watermelon", { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" }, par, new Uint8Array(Buffer.from("DGv6ra1nlYgDCS1FRnbzlw", "base64url")));
+  assert.equal(Buffer.from(r).toString("base64url"), "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN");
+});
+
+test("o pedido anda por etapas, e cada lado é avisado do que o outro fez", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com"), bia = await cliente(loja, "bia@x.com");
+  const dela = aparelho("ana"), da = aparelho("dona"), outra = aparelho("bia");
+  for (const [f, a] of [[ana, dela], [dona, da], [bia, outra]] as const) assert.equal((await f("POST", "/avisos", a.dados)).status, 201);
+  const endereco_id = (await ana("GET", "/eu")).d.enderecos[0].id, passo = (f: Pessoa, corpo: object) => f("PUT", "/painel/pedidos/1", corpo);
+  const ver = async () => (await ana("GET", "/pedidos/1")).d as Pedido;
+
+  await ana("POST", "/pedidos", compra({ tipo: "entrega", endereco_id }));
+  assert.equal(empurrados.length, 1); // só a equipe
+  const [novo] = da.chega();
+  assert.deepEqual([novo.titulo, novo.rota], ["Novo pedido nº 1", "/painel"]);
+  const [, dados, assinatura, k] = novo.assinatura.match(/^vapid t=(.+)\.(.+), k=(.+)$/)!, pub = Buffer.from(k, "base64url");
+  const chave = createPublicKey({ format: "jwk", key: { kty: "EC", crv: "P-256", x: pub.subarray(1, 33).toString("base64url"), y: pub.subarray(33).toString("base64url") } });
+  assert.ok(verify("sha256", Buffer.from(dados), { key: chave, dsaEncoding: "ieee-p1363" }, Buffer.from(assinatura, "base64url")));
+  assert.equal(k, (await ana("GET", "/avisos")).d.chave);
+  assert.equal((await ana("GET", "/eu")).d.andamento, 1);
+
+  assert.equal((await ana("PUT", "/pedidos/1/recebi")).d.entregue_em, null); // ainda nem saiu
+  assert.equal((await passo(dona, { etapa: "saiu" })).status, 409);
+  for (const ruim of [{}, { preparo: 40 }, { preparo: 0, entrega: 20 }, { preparo: "40", entrega: 20 }]) assert.equal((await passo(dona, { etapa: "preparo", ...ruim })).status, 400);
+  assert.equal((await passo(dona, { etapa: "toString" })).status, 400);
+  assert.equal(empurrados.length, 0);
+
+  const aceito = (await passo(dona, { etapa: "preparo", preparo: 40, entrega: 20 })).d as Pedido;
+  assert.equal(hora(previsao(aceito)), "20h30"); // 19h30 + 40 + 20
+  assert.deepEqual(dela.chega().map((a) => [a.titulo, a.texto, a.rota]), [["Pedido aceito · Pedido nº 1", "Já está em preparo. Chega por volta das 20h30.", "/pedido/1"]]);
+  assert.equal((await passo(dona, { etapa: "preparo", preparo: 40, entrega: 20 })).status, 409); // tocou duas vezes
+  assert.match(mensagemAoCliente(aceito, "https://x"), /^Olá, Ana!.*\n\n\*Pedido nº 1: pedido aceito\*\nJá está em preparo.*\n\nAcompanhe: https:\/\/x\/pedido\/1$/s);
+
+  mock.timers.setTime(SABADO + 50 * 60_000);
+  await passo(dona, { etapa: "saiu" });
+  assert.equal(dela.chega()[0].texto, "Chega por volta das 20h40."); // conta de quando saiu
+  await passo(dona, { etapa: "saiu", volta: true });
+  assert.deepEqual([etapa(await ver()), empurrados.length], ["preparo", 0]); // desfazer não avisa
+  await passo(dona, { etapa: "saiu" });
+  empurrados.length = 0;
+
+  assert.equal((await ana("PUT", "/pedidos/1/avaliei")).d.avaliado_em, null); // antes de receber não dá
+  assert.equal((await ana("PUT", "/pedidos/1/recebi")).d.entregue_em, SABADO + 50 * 60_000);
+  assert.equal(da.chega()[0].texto, "Ana Lima confirmou que recebeu.");
+  await ana("PUT", "/pedidos/1/recebi");
+  assert.equal(empurrados.length, 0);
+  assert.equal((await ana("GET", "/eu")).d.andamento, null);
+  await ana("PUT", "/pedidos/1/avaliei");
+  assert.equal(da.chega()[0].titulo, "Pedido nº 1: avaliado");
+  assert.equal((await passo(dona, { etapa: "cancelado" })).status, 409);
+});
+
+test("retirada fica pronta, e cancelar vale até a entrega", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), dona = await cliente(loja, "dona@x.com"), passo = async (corpo: object) => (await dona("PUT", "/painel/pedidos/1", corpo)).d as Pedido;
+  await ana("POST", "/pedidos", compra());
+  const p = await passo({ etapa: "preparo", preparo: 30, entrega: 20 });
+  assert.deepEqual([p.entrega_min, recado(p).texto], [null, "Já está em preparo. Fica pronto por volta das 20h00."]);
+  assert.equal(recado(await passo({ etapa: "saiu" })).titulo, "Pronto para retirar");
+  assert.equal(etapa(await passo({ etapa: "cancelado" })), "cancelado");
+  assert.equal((await ana("PUT", "/pedidos/1/recebi")).d.entregue_em, null);
+  assert.equal(etapa(await passo({ etapa: "cancelado", volta: true })), "saiu");
+  assert.equal(etapa(await passo({ etapa: "entregue" })), "entregue");
+  assert.equal((await dona("GET", "/painel/pedidos")).d.length, 1);
+  mock.timers.setTime(SABADO + 13 * 3_600_000);
+  assert.equal((await dona("GET", "/painel/pedidos")).d.length, 0);
+});
+
+test("pedido e notificação de cada um são só dele, e sair desliga", async () => {
+  const loja = pizzaria(), ana = await cliente(loja, "ana@x.com"), bia = await cliente(loja, "bia@x.com"), dona = await cliente(loja, "dona@x.com"), a = aparelho("ana"), morto = aparelho("morto");
+  await ana("POST", "/pedidos", compra());
+  for (const [m, r] of [["GET", "/pedidos/1"], ["PUT", "/pedidos/1/recebi"]]) assert.deepEqual([(await bia(m, r)).status, (await loja.pessoa()(m, r)).status], [404, 401], r);
+  for (const [m, r, c] of [["GET", "pedidos"], ["PUT", "pedidos/1", { etapa: "cancelado" }]] as const) assert.equal((await ana(m, `/painel/${r}`, c)).status, 403, r);
+  assert.equal((await loja.pessoa()("POST", "/avisos", a.dados)).status, 401);
+  for (const fora of ["http://fcm.googleapis.com/x", "https://mau.com/fcm.googleapis.com", "https://fcm.googleapis.com.mau.com/x", "https://localhost/x", "https://maupush.apple.com/x", "x"]) assert.equal(enderecoDeAviso(fora), false, fora);
+  assert.equal(enderecoDeAviso("https://web.push.apple.com/x"), true);
+  assert.equal((await ana("POST", "/avisos", { ...a.dados, endpoint: "https://mau.com/" })).status, 400);
+  assert.equal((await ana("POST", "/avisos", { ...a.dados, keys: {} })).status, 400);
+  const quantos = () => loja.db.prepare("SELECT count(*) n FROM avisos").get()!.n;
+  await ana("POST", "/avisos", morto.dados);
+  empurrados.length = 0;
+  await dona("PUT", "/painel/pedidos/1", { etapa: "cancelado" });
+  assert.deepEqual([empurrados.length, quantos()], [1, 0]); // aparelho que não existe mais é esquecido
+  empurrados.length = 0;
+  await ana("POST", "/avisos", a.dados);
+  await bia("POST", "/avisos", a.dados); // o mesmo aparelho, agora em outra conta
+  assert.equal(quantos(), 1);
+  await dona("PUT", "/painel/pedidos/1", { etapa: "cancelado", volta: true });
+  await dona("PUT", "/painel/pedidos/1", { etapa: "cancelado" });
+  assert.equal(empurrados.length, 0);
+  await bia("POST", "/sair", {});
+  assert.equal(quantos(), 0);
 });

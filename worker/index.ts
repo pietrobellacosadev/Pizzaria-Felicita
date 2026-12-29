@@ -6,10 +6,11 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
-import { PAGAMENTOS } from "../compartilhado/pedido.ts";
+import { PAGAMENTOS, type Pedido, reais, recado } from "../compartilhado/pedido.ts";
+import { type Aparelho, type Aviso, avisa, chaveDoSite, enderecoDeAviso } from "./aviso.ts";
 import { emailDoCodigo, textoDoCodigo } from "./email.ts";
 
-type App = { Bindings: { DB: D1Database; REMETENTE: string; RESEND_SEGREDO?: string; GOOGLE_ID?: string; GOOGLE_SEGREDO?: string; EQUIPE?: string }; Variables: { cliente: number | null } };
+type App = { Bindings: { DB: D1Database; REMETENTE: string; RESEND_SEGREDO?: string; GOOGLE_ID?: string; GOOGLE_SEGREDO?: string; EQUIPE?: string }; Variables: { cliente: number | null; sessao: string } };
 const app = new Hono<App>();
 const PRAZO = 90 * 24 * 3600; // segundos que a sessão dura
 const HORA = 3_600_000;
@@ -64,7 +65,8 @@ app.get("/api/fotos/:id", async (c) => {
 // ---------- Sessão ----------
 app.use("/api/*", async (c, next) => {
   const token = getCookie(c, "sessao");
-  c.set("cliente", token ? await c.env.DB.prepare("SELECT cliente_id FROM sessoes WHERE token = ? AND expira_em > ?").bind(await hash(token), Date.now()).first<number>("cliente_id") : null);
+  c.set("sessao", token ? await hash(token) : "");
+  c.set("cliente", token ? await c.env.DB.prepare("SELECT cliente_id FROM sessoes WHERE token = ? AND expira_em > ?").bind(c.get("sessao"), Date.now()).first<number>("cliente_id") : null);
   await next();
 });
 app.onError((e, c) => {
@@ -211,7 +213,8 @@ app.post("/api/sair", async (c) => {
 
 // ---------- Painel ----------
 /** EQUIPE é a lista de e-mails da pizzaria, separados por vírgula. O e-mail da conta foi confirmado por código ou pelo Google, e ninguém consegue trocá-lo. */
-const daEquipe = (c: Context<App>, email: string) => (c.env.EQUIPE ?? (import.meta.env?.DEV ? "pizzaria@exemplo.com" : "")).toLowerCase().split(",").some((x) => x.trim() === email);
+const equipe = (c: Context<App>) => (c.env.EQUIPE ?? (import.meta.env?.DEV ? "pizzaria@exemplo.com" : "")).toLowerCase().split(",").map((x) => x.trim());
+const daEquipe = (c: Context<App>, email: string) => equipe(c).includes(email);
 app.use("/api/painel/*", async (c, next) => {
   const email = await c.env.DB.prepare("SELECT email FROM clientes WHERE id = ?").bind(dono(c)).first<string>("email");
   if (!email || !daEquipe(c, email)) falha(403, "Esta parte é só da pizzaria.");
@@ -269,6 +272,37 @@ app.post("/api/painel/fotos", async (c) => {
   return c.json({ foto: `/api/fotos/${id}` }, 201);
 });
 
+/** Os abertos e os das últimas 12 horas. */
+app.get("/api/painel/pedidos", async (c) => {
+  const r = await c.env.DB.prepare(`SELECT ${CAMPOS} FROM pedidos WHERE criado_em > ?1 OR (entregue_em IS NULL AND cancelado_em IS NULL) ORDER BY numero DESC LIMIT 200`).bind(Date.now() - 12 * HORA).all();
+  return c.json(r.results.map(comItens));
+});
+/** [o que grava, em que situação vale]. A situação vai no próprio UPDATE: dois aparelhos da pizzaria tocando juntos não pulam etapa nem avisam duas vezes. */
+const PASSOS: Record<string, [string, string]> = {
+  preparo: ["aceito_em = ?1, preparo_min = ?3, entrega_min = CASE tipo WHEN 'entrega' THEN ?4 END", "aceito_em IS NULL AND cancelado_em IS NULL"],
+  saiu: ["saiu_em = ?1", "aceito_em IS NOT NULL AND saiu_em IS NULL AND cancelado_em IS NULL"],
+  entregue: ["entregue_em = ?1", "saiu_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL"],
+  cancelado: ["cancelado_em = ?1", "entregue_em IS NULL AND cancelado_em IS NULL"],
+};
+/** Desfaz o último toque, sem avisar o cliente. */
+const VOLTAS: typeof PASSOS = {
+  preparo: ["aceito_em = NULL, preparo_min = NULL, entrega_min = NULL", "aceito_em IS NOT NULL AND saiu_em IS NULL AND cancelado_em IS NULL"],
+  saiu: ["saiu_em = NULL", "saiu_em IS NOT NULL AND entregue_em IS NULL AND cancelado_em IS NULL"],
+  cancelado: ["cancelado_em = NULL", "cancelado_em IS NOT NULL"],
+};
+// O `AND ?1 AND ?3 AND ?4` não filtra nada: o banco recusa valor que o comando não usa, e nem toda etapa usa todos.
+app.put("/api/painel/pedidos/:numero{[0-9]+}", async (c) => {
+  const d = await corpo(c), numero = Number(c.req.param("numero")), volta = d.volta === true, para = String(d.etapa), mapa = volta ? VOLTAS : PASSOS;
+  if (!Object.hasOwn(mapa, para)) falha(400, "Dados inválidos.");
+  const [grava, vale] = mapa[para], aceita = para === "preparo" && !volta;
+  if (aceita && !(inteiro(d.preparo, 5, 240) && inteiro(d.entrega, 5, 240))) falha(400, "Confira o tempo de preparo e de entrega.");
+  const linha = await c.env.DB.prepare(`UPDATE pedidos SET ${grava} WHERE numero = ?2 AND ${vale} AND ?1 AND ?3 AND ?4 RETURNING cliente_id, ${CAMPOS}`).bind(Date.now(), numero, aceita ? (d.preparo as number) : 1, aceita ? (d.entrega as number) : 1).first();
+  if (!linha) falha(409, "Este pedido já tinha mudado de etapa. Confira a lista.");
+  const { cliente_id, ...resto } = linha, p = comItens(resto);
+  if (!volta) manda(c, "cliente_id = ?", cliente_id, { ...recado(p), titulo: `${recado(p).titulo} · Pedido nº ${numero}`, rota: `/pedido/${numero}` });
+  return c.json(p);
+});
+
 // ---------- Perfil ----------
 const dono = (c: Context<App>) => c.get("cliente") ?? falha(401, "Entre na sua conta para continuar.");
 
@@ -279,11 +313,12 @@ app.get("/api/eu", async (c) => {
     const novo = cadastro ? await c.env.DB.prepare("SELECT email, nome FROM cadastros WHERE token = ? AND criado_em > ?").bind(await hash(cadastro), Date.now() - HORA).first() : null;
     return c.json(novo && { novo });
   }
-  const [quem, enderecos] = await c.env.DB.batch<Record<string, unknown>>([
+  const [quem, enderecos, andamento] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB.prepare("SELECT nome, telefone, email FROM clientes WHERE id = ?").bind(id),
     c.env.DB.prepare(`SELECT id, ${LUGAR} FROM enderecos WHERE cliente_id = ? ORDER BY usado_em DESC`).bind(id),
+    c.env.DB.prepare("SELECT numero FROM pedidos WHERE cliente_id = ? AND entregue_em IS NULL AND cancelado_em IS NULL AND criado_em > ? ORDER BY numero DESC LIMIT 1").bind(id, Date.now() - 12 * HORA),
   ]);
-  return c.json({ ...quem.results[0], equipe: daEquipe(c, quem.results[0].email as string), enderecos: enderecos.results });
+  return c.json({ ...quem.results[0], equipe: daEquipe(c, quem.results[0].email as string), enderecos: enderecos.results, andamento: andamento.results[0]?.numero ?? null });
 });
 app.put("/api/eu", async (c) => {
   const id = dono(c);
@@ -314,8 +349,8 @@ app.delete("/api/enderecos/:id{[0-9]+}", async (c) => {
 });
 
 // ---------- Pedidos ----------
-const CAMPOS = "numero, criado_em, nome, telefone, tipo, endereco, pagamento, troco, itens, total";
-const comItens = (p: Record<string, unknown>) => ({ ...p, itens: JSON.parse(p.itens as string) });
+const CAMPOS = "numero, criado_em, nome, telefone, tipo, endereco, pagamento, troco, itens, total, aceito_em, preparo_min, entrega_min, saiu_em, entregue_em, avaliado_em, cancelado_em";
+const comItens = (p: Record<string, unknown>) => ({ ...p, itens: JSON.parse(p.itens as string) }) as Pedido;
 
 app.get("/api/pedidos", async (c) => {
   // shortcut: os 50 últimos; paginar se algum cliente passar disso.
@@ -356,8 +391,40 @@ app.post("/api/pedidos", async (c) => {
   ).bind(id, agoraMs, nome, telefone, d.tipo as string, endereco, pagamento, troco, JSON.stringify(itens), total).first();
   if (!novo) falha(429, "Muitos pedidos seguidos. Chame a pizzaria no WhatsApp.");
   if (entrega) await db.prepare("UPDATE enderecos SET usado_em = ? WHERE id = ?").bind(agoraMs, d.endereco_id as number).run();
-  return c.json(comItens(novo), 201);
+  const p = comItens(novo);
+  avisaEquipe(c, { titulo: `Novo pedido nº ${p.numero}`, texto: `${p.nome}, ${p.tipo}, ${reais(p.total)}. Abra para aceitar.`, rota: "/painel" });
+  return c.json(p, 201);
 });
+
+app.get("/api/pedidos/:numero{[0-9]+}", async (c) => {
+  const p = await c.env.DB.prepare(`SELECT ${CAMPOS} FROM pedidos WHERE numero = ? AND cliente_id = ?`).bind(c.req.param("numero"), dono(c)).first();
+  return p ? c.json(comItens(p)) : falha(404, "Não achamos esse pedido na sua conta.");
+});
+/** O que o cliente confirma: que recebeu e, depois, que avaliou. Tocar de novo não muda a hora nem avisa outra vez. */
+app.put("/api/pedidos/:numero{[0-9]+}/:feito{recebi|avaliei}", async (c) => {
+  const recebi = c.req.param("feito") === "recebi", numero = c.req.param("numero"), id = dono(c), db = c.env.DB;
+  const mudou = await db.prepare(`UPDATE pedidos SET ${recebi ? "entregue_em = ? WHERE saiu_em IS NOT NULL AND entregue_em IS NULL" : "avaliado_em = ? WHERE entregue_em IS NOT NULL AND avaliado_em IS NULL"} AND cancelado_em IS NULL AND numero = ? AND cliente_id = ? RETURNING nome`).bind(Date.now(), numero, id).first<string>("nome");
+  if (mudou) avisaEquipe(c, { titulo: `Pedido nº ${numero}: ${recebi ? "recebido" : "avaliado"}`, texto: recebi ? `${mudou} confirmou que recebeu.` : `${mudou} disse que avaliou a pizzaria no Google.`, rota: "/painel" });
+  const p = await db.prepare(`SELECT ${CAMPOS} FROM pedidos WHERE numero = ? AND cliente_id = ?`).bind(numero, id).first();
+  return p ? c.json(comItens(p)) : falha(404, "Não achamos esse pedido na sua conta.");
+});
+
+// ---------- Notificações ----------
+app.get("/api/avisos", async (c) => c.json({ chave: (await chaveDoSite(c.env.DB)).publica }));
+/** O aparelho fica preso a esta entrada: sair da conta, ou ela vencer, desliga as notificações dele. */
+app.post("/api/avisos", async (c) => {
+  dono(c);
+  const d = await corpo(c), k = (d.keys ?? {}) as Record<string, unknown>, endpoint = String(d.endpoint);
+  if (endpoint.length > 1000 || !enderecoDeAviso(endpoint) || !/^[\w-]{87}=?$/.test(String(k.p256dh)) || !/^[\w-]{22}(==)?$/.test(String(k.auth))) falha(400, "Este navegador não aceita as notificações do site.");
+  await c.env.DB.prepare("INSERT INTO avisos VALUES (?, ?, ?, ?) ON CONFLICT (endpoint) DO UPDATE SET sessao = excluded.sessao, p256dh = excluded.p256dh, auth = excluded.auth").bind(endpoint, c.get("sessao"), k.p256dh as string, k.auth as string).run();
+  return c.json({ ok: true }, 201);
+});
+/** Vai depois da resposta: quem tocou no botão não espera o serviço de notificação. */
+const manda = (c: Context<App>, quem: string, valor: unknown, aviso: Aviso) => c.executionCtx.waitUntil((async () => {
+  const r = await c.env.DB.prepare(`SELECT endpoint, p256dh, auth FROM avisos JOIN sessoes ON token = sessao JOIN clientes ON clientes.id = cliente_id WHERE expira_em > ? AND ${quem}`).bind(Date.now(), valor).all<Aparelho>();
+  await avisa(c.env.DB, new URL(c.req.url).origin, r.results, aviso);
+})().catch(console.error));
+const avisaEquipe = (c: Context<App>, aviso: Aviso) => manda(c, "email IN (SELECT value FROM json_each(?))", JSON.stringify(equipe(c)), aviso);
 
 app.all("/api/*", (c) => c.json({ erro: "Endereço não encontrado." }, 404));
 export default app;

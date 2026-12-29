@@ -1,6 +1,8 @@
 export const WHATSAPP = "1936292378";
 export const RUA = "Rua Fortunato Lira, 451", BAIRRO = "Jardim Boa Esperança", CIDADE = "Santa Bárbara d'Oeste";
 export const ENDERECO = `${RUA}, ${BAIRRO}, ${CIDADE}`;
+/** O link de avaliar da ficha da pizzaria no Google (no Perfil da Empresa, em "Pedir avaliações"). Vazio, o site não fala de avaliação. */
+export const AVALIAR = "";
 /** O que o Google Maps procura, já no formato de link. Sem CEP: rua e número bastam para cair no ponto certo. */
 export const LUGAR = encodeURIComponent(`${ENDERECO}, SP`);
 /** Dias em que abre (0 é domingo) e o horário, na hora de Brasília. Mudou o dia? Mude também HORARIO.dias e SEMANA, logo abaixo. */
