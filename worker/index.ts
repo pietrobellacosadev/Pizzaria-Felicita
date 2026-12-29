@@ -122,9 +122,12 @@ const sorteia = () => crypto.randomUUID() + crypto.randomUUID();
 const desafio = async (segredo: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(segredo))).toString("base64url");
 const biscoito = (maxAge: number) => ({ httpOnly: true, sameSite: "Lax", secure: !import.meta.env?.DEV, path: "/", maxAge }) as const;
 
+/** As telas que pedem a entrada, para voltar a elas. */
+const VOLTA = /^\/(?:pedido(?:\/\d{1,9})?|painel|perfil)$/; // a mesma conta é feita na volta, com o que está no cookie
+
 /** Leva ao Google. O segredo fica neste navegador, e o Google recebe só o resumo dele: na volta, prova que a entrada começou aqui. */
 app.get("/api/google", async (c) => {
-  const volta = c.req.query("volta") ?? "", tela = ["/pedido", "/painel"].includes(volta) ? volta : "/perfil";
+  const volta = c.req.query("volta") ?? "", tela = VOLTA.test(volta) ? volta : "/perfil";
   if (!c.env.GOOGLE_ID || !c.env.GOOGLE_SEGREDO) {
     // Só no computador de desenvolvimento, sem as chaves: entra direto como a pizzaria, ou como quem estiver em ?email=.
     if (import.meta.env?.DEV) return await entra(c, c.req.query("email") ?? "pizzaria@exemplo.com", "Cliente de Teste"), c.redirect(tela);
@@ -138,7 +141,7 @@ app.get("/api/google", async (c) => {
 
 /** O Google devolve a pessoa aqui. É uma página, não uma chamada: qualquer problema volta para a tela de entrada. */
 app.get("/api/google/volta", async (c) => {
-  const [, segredo = "", tela = "/perfil"] = (getCookie(c, "google") ?? "").match(/^([^/]+)(\/(?:pedido|painel|perfil))$/) ?? [];
+  const [, segredo = "", tela = "/perfil"] = (getCookie(c, "google") ?? "").match(/^([^/]+)(\/(?:pedido(?:\/\d{1,9})?|painel|perfil))$/) ?? [];
   deleteCookie(c, "google", { path: "/" });
   if (c.req.query("error") === "access_denied") return c.redirect(tela); // desistiu
   const falhou = (motivo: unknown) => (console.error("Google", motivo), c.redirect(`${tela}?google=falhou`));

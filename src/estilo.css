@@ -170,3 +170,39 @@ dialog .lg-sheet-panel.lg-glass { --lg-glass: color-mix(in srgb, var(--color-pap
 
 /* As opções com rádio: a escolhida ganha a cor da faixa da logo. */
 .opcao { @apply flex cursor-pointer items-center gap-4 rounded-2xl border border-linha bg-cartao p-4 has-checked:border-confirma has-checked:bg-confirma/8; }
+
+/* As cenas de acompanhar o pedido (Cenas.tsx). */
+.cena { contain: paint; }
+.cena :is(.pisca, .chama, .roda-devagar, .gira-roda, .fatia) { transform-box: fill-box; transform-origin: center; }
+.cena .roda-devagar { transform-box: view-box; transform-origin: 0 0; animation: giro 24s linear infinite; }
+.cena .pisca { animation: pisca 2.4s ease-in-out infinite; }
+.cena .vapor { animation: vapor 2.8s ease-in-out infinite both; }
+.cena .balanca { animation: balanca 3.2s ease-in-out infinite; }
+.cena .risca { stroke-dasharray: 1 1; animation: risca 0.5s ease-out both; }
+.cena .brasa { animation: brasa 1.6s ease-in-out infinite; }
+.cena .chama { transform-origin: bottom; animation: chama 0.9s ease-in-out infinite alternate; }
+.cena .fagulha { animation: fagulha 2.6s linear infinite both; }
+.cena .passa-rua { animation: passa-rua 9s linear infinite; }
+.cena .passa-faixa { animation: passa-faixa 0.5s linear infinite; }
+.cena .vento { animation: vento 0.9s linear infinite both; }
+.cena .pula-moto { animation: pula-moto 0.5s ease-in-out infinite alternate; }
+.cena .gira-roda { animation: giro 0.5s linear infinite; }
+.cena .toca { animation: toca 2.6s ease-in-out infinite; }
+.cena .fatia { animation: fatia 3.6s ease-in-out infinite; }
+@keyframes pisca { 50% { opacity: 0.35; transform: scale(0.7); } }
+@keyframes vapor { from { opacity: 0; transform: translateY(12px); } 45% { opacity: 0.55; } to { opacity: 0; transform: translateY(-14px); } }
+@keyframes balanca { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes risca { from { stroke-dashoffset: 1; } }
+@keyframes brasa { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.38; } }
+@keyframes chama { from { transform: scale(1.06, 0.88) skewX(-3deg); } to { transform: scale(0.94, 1.08) skewX(4deg); } }
+@keyframes fagulha { from { opacity: 0; transform: translateY(20px); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-46px); } }
+@keyframes passa-rua { to { transform: translateX(-400px); } }
+@keyframes passa-faixa { to { transform: translateX(-50px); } }
+@keyframes vento { from { opacity: 0; transform: translateX(30px); } 40% { opacity: 1; } to { opacity: 0; transform: translateX(-30px); } }
+@keyframes pula-moto { to { transform: translateY(-3px); } }
+@keyframes toca { 0%, 40%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(-7deg); } 16%, 32% { transform: rotate(7deg); } }
+@keyframes fatia { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .cena *, .pulsa::before { animation: none !important; } }
+/* A etapa de agora respira. */
+.pulsa::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-acento); animation: pulsa 2s ease-out infinite; }
+@keyframes pulsa { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }

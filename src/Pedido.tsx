@@ -72,8 +72,9 @@ function Fechar({ eu }: { eu: Eu }) {
       });
       esvazia();
       escolhas = INICIO;
-      ir("/perfil", { replace: true });
-      // Na mesma aba: aberto em outra depois da espera, o navegador bloquearia. O Voltar cai no Perfil, com o pedido salvo.
+      ir(`/pedido/${p.numero}`, { replace: true });
+      recarregar();
+      // Na mesma aba: aberto em outra depois da espera, o navegador bloquearia. O Voltar cai na tela de acompanhar.
       location.assign(zap(WHATSAPP, mensagem(p)));
     });
   };
@@ -110,7 +111,7 @@ function Fechar({ eu }: { eu: Eu }) {
         {entrega && !formEndereco && !endereco && <Erro>O endereço escolhido não apareceu na lista. Marque outro ou <button type="button" className="underline underline-offset-4" onClick={recarregar}>atualize a lista</button>.</Erro>}
         </Estica>
         <Enviar ocupado={ocupado} disabled={(!aberta && !import.meta.env.DEV) || (entrega && (formEndereco || !endereco))} className="zap min-h-14! text-lg"><WhatsApp />Enviar pelo WhatsApp</Enviar>
-        <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar para a pizzaria confirmar.</p>
+        <p className="text-center text-base text-balance text-cinza">O WhatsApp abre com o pedido pronto. Toque em enviar e, na volta, acompanhe cada etapa por aqui.</p>
       </form>
     </div>
   );

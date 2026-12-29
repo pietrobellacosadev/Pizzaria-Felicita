@@ -3,11 +3,10 @@ import { AnimatePresence, useIsPresent } from "motion/react";
 import * as m from "motion/react-m";
 import { type ChangeEvent, type FormEvent, type ReactNode, type Ref, useEffect, useState, useLayoutEffect, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { WHATSAPP } from "../compartilhado/loja.ts";
-import { formaDePagar, mensagem, type Pedido, reais, telefone } from "../compartilhado/pedido.ts";
-import { ACESSO, api, type Endereco, type Eu, useAcao, zap } from "./api.ts";
+import { etapa, formaDePagar, hora, type Pedido, reais, recado, telefone } from "../compartilhado/pedido.ts";
+import { ACESSO, api, type Endereco, type Eu, useAcao } from "./api.ts";
 import { useConta } from "./Site.tsx";
-import { Campo, CHEGA, Enviar, Erro, Estica, Falha, FotoDaCapa, MOLA, rolagem, Surge, Topo, WhatsApp } from "./ui.tsx";
+import { Campo, CHEGA, Enviar, Erro, Estica, Falha, FotoDaCapa, MOLA, rolagem, Surge, Topo } from "./ui.tsx";
 
 export const linhaDoEndereco = (e: Endereco) => [e.rua, e.numero, e.complemento].filter(Boolean).join(", ");
 const campos = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)));
@@ -369,9 +368,10 @@ const quando = (ms: number) => new Date(ms).toLocaleString("pt-BR", { timeZone: 
 const Comanda = ({ p }: { p: Pedido }) => (
   <article aria-label={`Pedido ${p.numero}`} className="cartao">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-linha pb-3"><h3>Pedido nº {p.numero}</h3><p className="text-base text-cinza">{quando(p.criado_em)}</p></div>
+    <p className={`mt-3 font-semibold ${etapa(p) === "cancelado" ? "text-acento" : "text-confirma"}`}>{p.entregue_em && !p.cancelado_em ? `${p.tipo === "entrega" ? "Entregue" : "Retirado"} às ${hora(p.entregue_em)}` : recado(p).titulo}</p>
     <ul className="mt-3 grid gap-1.5">{p.itens.map((i, n) => <li key={n} className="flex justify-between gap-4"><span>{i.qtd}x {i.nome}{i.obs && <span className="block text-base text-cinza wrap-anywhere">{i.obs}</span>}</span><span className="tabular-nums">{reais(i.preco * i.qtd)}</span></li>)}</ul>
     <p className="mt-3 flex justify-between gap-4 border-t border-linha pt-3 text-lg font-semibold"><span>Total{p.tipo === "entrega" && <span className="text-base font-normal text-cinza"> + entrega</span>}</span><span className="tabular-nums">{reais(p.total)}</span></p>
     <p className="mt-1 text-base text-cinza">{p.endereco || "Retirada no local"}. {formaDePagar(p)}.</p>
-    <a href={zap(WHATSAPP, mensagem(p))} target="_blank" rel="noreferrer" className="texto mt-2 gap-2 text-confirma"><WhatsApp />Abrir no WhatsApp</a>
+    <Link to={`/pedido/${p.numero}`} className="texto mt-1">{etapa(p) === "entregue" || etapa(p) === "cancelado" ? "Ver pedido" : "Acompanhar"}</Link>
   </article>
 );

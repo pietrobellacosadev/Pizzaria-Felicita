@@ -135,9 +135,10 @@ test("volta do Google forjada, repetida, sem e-mail confirmado ou recusada não 
   assert.equal(await volta(f, (await ida(f)).searchParams.get("state")), RUIM);
   google = null;
   assert.equal(await volta(f, (await ida(f, "/painel")).searchParams.get("state")), "/painel?google=falhou");
+  assert.equal(await volta(f, (await ida(f, "/pedido/12")).searchParams.get("state")), "/pedido/12?google=falhou");
   await ida(f, "/pedido");
   assert.equal((await f("GET", "/google/volta?error=access_denied")).para, "/pedido"); // desistiu: sem aviso
-  for (const fora of ["https://mau.com", "//mau.com", "/pedido/../x", ""]) { google = { email: "nova@x.com", email_verified: true }; assert.equal(await volta(f, (await ida(f, fora)).searchParams.get("state")), "/perfil", fora); }
+  for (const fora of ["https://mau.com", "//mau.com", "/pedido/../x", "/pedido/1x", ""]) { google = { email: "nova@x.com", email_verified: true }; assert.equal(await volta(f, (await ida(f, fora)).searchParams.get("state")), "/perfil", fora); }
   assert.equal(loja.db.prepare("SELECT count(*) n FROM sessoes").get()!.n, 1);
 });
 

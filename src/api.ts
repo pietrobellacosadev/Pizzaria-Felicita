@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Endereco = { id: number; cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string };
-export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; enderecos: Endereco[] };
+export type Eu = { nome: string; telefone: string; email: string; equipe: boolean; enderecos: Endereco[]; andamento: number | null };
 
 /** O e-mail já foi confirmado, mas o cadastro ainda não terminou. O nome vem do Google. */
 export type Novo = { nome: string; email: string };
@@ -35,6 +35,27 @@ export function useAcao() {
     }
   };
   return { ocupado, erro, setErro, executar };
+}
+
+/** Dados que mudam com a tela aberta: relê a cada 15 segundos, ao voltar para ela e quando chega uma notificação. */
+export function useVivo<T>(rota: string) {
+  const [{ dados, erro }, setEstado] = useState<{ dados?: T; erro: string }>({ erro: "" });
+  const vez = useRef(0);
+  const setDados = useCallback((novo: T | ((antes?: T) => T | undefined)) => (vez.current++, setEstado((a) => ({ dados: novo instanceof Function ? novo(a.dados) : novo, erro: "" }))), []); // o que estava a caminho ficou velho
+  const reler = useCallback(async () => {
+    const minha = ++vez.current;
+    const novo = await api<T>(rota).then((dados) => ({ dados, erro: "" }), (e: Error) => ({ erro: e.message }));
+    if (minha === vez.current) setEstado((a) => ({ ...a, ...novo }));
+  }, [rota]);
+  useEffect(() => {
+    reler();
+    const seVisivel = () => document.visibilityState === "visible" && void reler();
+    const relogio = setInterval(seVisivel, 15_000), sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    addEventListener("visibilitychange", seVisivel);
+    sw?.addEventListener("message", seVisivel);
+    return () => (clearInterval(relogio), removeEventListener("visibilitychange", seVisivel), sw?.removeEventListener("message", seVisivel));
+  }, [reler]);
+  return { dados, erro, reler, setDados };
 }
 
 /** "1.234,50" vira 123450 e vazio vira null; devolve NaN se não for um valor. */

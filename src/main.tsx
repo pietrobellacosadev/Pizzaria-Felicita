@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import "./aplicativo.ts";
+import { Acompanhar } from "./Acompanhar.tsx";
 import { Cardapio } from "./TelaCardapio.tsx";
 import { Inicio } from "./Inicio.tsx";
 import { Painel } from "./Painel.tsx";
@@ -24,6 +25,7 @@ createRoot(document.getElementById("app")!).render(
               <Route index element={<Inicio />} />
               <Route path="cardapio" element={<Cardapio />} />
               <Route path="pedido" element={<Pedido />} />
+              <Route path="pedido/:numero" element={<Acompanhar />} />
               <Route path="perfil" element={<Perfil />} />
               <Route path="painel" element={<Painel />} />
               <Route path="privacidade" element={<Privacidade />} />

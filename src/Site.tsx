@@ -50,7 +50,8 @@ export function Site() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
     else scrollTo(0, 0);
   }, [pathname, hash, hash && key]);
-  useEffect(() => void (document.title = TITULOS[pathname] ? `${TITULOS[pathname]} · Pizzaria Felicità` : "Pizzaria Felicità"), [pathname]);
+  const titulo = TITULOS[pathname] ?? (pathname.startsWith("/pedido/") && `Pedido nº ${pathname.slice(8)}`);
+  useEffect(() => void (document.title = titulo ? `${titulo} · Pizzaria Felicità` : "Pizzaria Felicità"), [titulo]);
 
   const [topoNaFoto, abasNaFoto] = useNaFoto(pathname, eu);
   const logoNaCapa = pathname === "/" && topoNaFoto; // a capa já tem a logo grande
@@ -75,6 +76,7 @@ export function Site() {
       </header>
       <nav aria-label="Principal" data-theme={abasNaFoto || escuro ? "dark" : "light"} className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center *:pointer-events-auto md:hidden"><TabBar items={abas} value={pathname} link={Aba} /></nav>
       <AnimatePresence>{qtd > 0 && pathname !== "/pedido" && <Carrinho qtd={qtd} />}</AnimatePresence>
+      <AnimatePresence>{eu?.andamento && (pathname === "/" || pathname === "/cardapio") && <EmAndamento numero={eu.andamento} />}</AnimatePresence>
       <m.main key={pathname} {...CHEGA} initial={key !== "default" && CHEGA.initial} className="flex-1"><Outlet context={{ eu, novo, erroDaConta, recarregar } satisfies Conta} /></m.main>
       <Rodape />
       <Detalhe />
@@ -115,6 +117,13 @@ const Carrinho = ({ qtd }: { qtd: number }) => (
         <Sacola qtd={qtd} className="size-8" />
       </Link>
     </Glass>
+  </m.div>
+);
+
+/** Com um pedido a caminho, um toque leva até ele de qualquer lugar do cardápio. */
+const EmAndamento = ({ numero }: { numero: number }) => (
+  <m.div {...CHEGA} exit={{ opacity: 0, y: 14 }} className="fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-20 mx-auto w-fit md:bottom-8">
+    <Link to={`/pedido/${numero}`} className="flex min-h-12 items-center gap-2.5 rounded-full border border-ouro bg-verde pr-3.5 pl-5 font-semibold text-creme shadow-lg shadow-black/30"><span className="relative size-2.5 rounded-full bg-ouro [--color-acento:var(--color-ouro)]"><span aria-hidden className="pulsa absolute inset-0" /></span>Acompanhar pedido nº {numero}<Icone nome="segue" /></Link>
   </m.div>
 );
 
