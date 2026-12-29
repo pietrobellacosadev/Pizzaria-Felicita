@@ -23,7 +23,7 @@ export function Inicio() {
       <section data-foto className="capa">
         <FotoDaCapa />
         <LogoAnimada />
-        <m.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.6 }} className="relative mt-8 grid w-full max-w-3xl justify-items-center text-center md:mt-10">
+        <m.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.7 }} className="relative mt-8 grid w-full max-w-3xl justify-items-center text-center md:mt-10">
           <p className="sobre-foto font-titulo text-[2rem] leading-tight font-medium text-balance sm:text-[2.75rem]">A pizza italiana na sua casa</p>
           <p className="sobre-foto mt-3 text-lg text-balance">Delivery e retirada, {HORARIO.dias.toLowerCase()}, {HORARIO.horas}</p>
           <div className="mt-8 flex justify-center gap-3 max-sm:w-full max-sm:flex-col">
