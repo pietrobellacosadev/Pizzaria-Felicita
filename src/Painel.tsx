@@ -1,9 +1,10 @@
-import { Dialog, Menu, Sheet, Switch } from "glisse";
+import { Dialog, Menu, SegmentedControl, Sheet, Switch } from "glisse";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { reais } from "../compartilhado/pedido.ts";
 import { api, centavos, useAcao } from "./api.ts";
 import { atualizaCardapio, useCardapio } from "./cardapio.ts";
+import { PainelPedidos } from "./PainelPedidos.tsx";
 import { Entrar } from "./Perfil.tsx";
 import { useConta } from "./Site.tsx";
 import { Campo, Erro, Enviar, EsperaCardapio, Falha, Foto, Icone, Topo } from "./ui.tsx";
@@ -13,11 +14,17 @@ type Apagar = { rota: string; nome: string; aviso: string };
 
 export function Painel() {
   const { eu, erroDaConta, recarregar } = useConta();
+  const [aba, setAba] = useState("pedidos");
   return (
     <>
-      <Topo titulo="Painel do cardápio" />
+      <Topo titulo="Painel" />
       <div className="mx-auto max-w-6xl px-4 pt-6 pb-36 md:px-8">
-        {eu?.equipe ? <Editor /> : eu ? <p>Esta parte é só da pizzaria. Você entrou como <strong className="wrap-anywhere">{eu.email}</strong>.</p>
+        {eu?.equipe ? (
+          <>
+            <div className="@container mb-8 max-w-md"><SegmentedControl aria-label="Parte do painel" className="escolha" value={aba} onValueChange={setAba} items={[{ value: "pedidos", label: "Pedidos" }, { value: "cardapio", label: "Cardápio" }]} /></div>
+            {aba === "pedidos" ? <PainelPedidos /> : <Editor />}
+          </>
+        ) : eu ? <p>Esta parte é só da pizzaria. Você entrou como <strong className="wrap-anywhere">{eu.email}</strong>.</p>
           : eu === null ? <Entrar titulo="h2" frase="Use o Google ou o e-mail da pizzaria." /> : erroDaConta ? <Falha erro={erroDaConta} tentar={recarregar} /> : <p role="status">Carregando…</p>}
       </div>
     </>

@@ -351,9 +351,9 @@ test("o pedido anda por etapas, e cada lado é avisado do que o outro fez", asyn
 
   const aceito = (await passo(dona, { etapa: "preparo", preparo: 40, entrega: 20 })).d as Pedido;
   assert.equal(hora(previsao(aceito)), "20h30"); // 19h30 + 40 + 20
-  assert.deepEqual(dela.chega().map((a) => [a.titulo, a.texto, a.rota]), [["Pedido aceito · Pedido nº 1", "Já está em preparo. Chega por volta das 20h30.", "/pedido/1"]]);
+  assert.deepEqual(dela.chega().map((a) => [a.titulo, a.texto, a.rota]), [["Pedido nº 1: aceito", "Já está em preparo. Chega por volta das 20h30.", "/pedido/1"]]);
   assert.equal((await passo(dona, { etapa: "preparo", preparo: 40, entrega: 20 })).status, 409); // tocou duas vezes
-  assert.match(mensagemAoCliente(aceito, "https://x"), /^Olá, Ana!.*\n\n\*Pedido nº 1: pedido aceito\*\nJá está em preparo.*\n\nAcompanhe: https:\/\/x\/pedido\/1$/s);
+  assert.match(mensagemAoCliente(aceito, "https://x"), /^Olá, Ana!.*\n\n\*Pedido nº 1: aceito\*\nJá está em preparo.*\n\nAcompanhe: https:\/\/x\/pedido\/1$/s);
 
   mock.timers.setTime(SABADO + 50 * 60_000);
   await passo(dona, { etapa: "saiu" });

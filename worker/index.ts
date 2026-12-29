@@ -6,7 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Item, Secao } from "../compartilhado/cardapio.ts";
 import { situacao } from "../compartilhado/loja.ts";
-import { PAGAMENTOS, type Pedido, reais, recado } from "../compartilhado/pedido.ts";
+import { PAGAMENTOS, type Pedido, reais, manchete, recado } from "../compartilhado/pedido.ts";
 import { type Aparelho, type Aviso, avisa, chaveDoSite, enderecoDeAviso } from "./aviso.ts";
 import { emailDoCodigo, textoDoCodigo } from "./email.ts";
 
@@ -302,7 +302,7 @@ app.put("/api/painel/pedidos/:numero{[0-9]+}", async (c) => {
   const linha = await c.env.DB.prepare(`UPDATE pedidos SET ${grava} WHERE numero = ?2 AND ${vale} AND ?1 AND ?3 AND ?4 RETURNING cliente_id, ${CAMPOS}`).bind(Date.now(), numero, aceita ? (d.preparo as number) : 1, aceita ? (d.entrega as number) : 1).first();
   if (!linha) falha(409, "Este pedido já tinha mudado de etapa. Confira a lista.");
   const { cliente_id, ...resto } = linha, p = comItens(resto);
-  if (!volta) manda(c, "cliente_id = ?", cliente_id, { ...recado(p), titulo: `${recado(p).titulo} · Pedido nº ${numero}`, rota: `/pedido/${numero}` });
+  if (!volta) manda(c, "cliente_id = ?", cliente_id, { titulo: manchete(p), texto: recado(p).texto, rota: `/pedido/${numero}` });
   return c.json(p);
 });
 

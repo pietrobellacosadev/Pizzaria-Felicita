@@ -40,8 +40,9 @@ export function recado(p: Pedido): { titulo: string; texto: string } {
     case "cancelado": return { titulo: "Pedido cancelado", texto: "A pizzaria não pôde seguir com este pedido. Chame no WhatsApp para saber mais." };
   }
 }
+/** "Pedido nº 12: saiu para entrega". */
+export const manchete = (p: Pedido) => `Pedido nº ${p.numero}: ${recado(p).titulo.replace(/^Pedido /, "").toLowerCase()}`;
 /** O aviso que a pizzaria manda para o cliente pelo WhatsApp dela. */
 export const mensagemAoCliente = (p: Pedido, site: string) => {
-  const { titulo, texto } = recado(p);
-  return [`Olá, ${p.nome.split(" ")[0]}! Aqui é da Pizzaria Felicità.`, "", `*Pedido nº ${p.numero}: ${titulo.toLowerCase()}*`, texto, ...(etapa(p) === "cancelado" ? [] : ["", `Acompanhe: ${site}/pedido/${p.numero}`])].join("\n");
+  return [`Olá, ${p.nome.split(" ")[0]}! Aqui é da Pizzaria Felicità.`, "", `*${manchete(p)}*`, recado(p).texto, ...(etapa(p) === "cancelado" ? [] : ["", `Acompanhe: ${site}/pedido/${p.numero}`])].join("\n");
 };
